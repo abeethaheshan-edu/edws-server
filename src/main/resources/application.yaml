@@ -72,12 +72,15 @@ edws:
     super-admin-email: ${BOOTSTRAP_SUPER_ADMIN_EMAIL:superadmin@dmc.gov.lk}
     super-admin-password: ${BOOTSTRAP_SUPER_ADMIN_PASSWORD:}
     super-admin-name: ${BOOTSTRAP_SUPER_ADMIN_NAME:System Super Admin}
+    seed-areas: ${BOOTSTRAP_SEED_AREAS:true}
 
   frontend:
     base-url: ${FRONTEND_BASE_URL:http://localhost:4200}
     reset-password-path: /auth/reset-password
     login-path: /auth/login
     reset-token-expiry-minutes: ${RESET_TOKEN_EXPIRY_MINUTES:30}
+    join-path: /auth/join
+    invitation-expiry-hours: ${INVITATION_EXPIRY_HOURS:72}
 
   notification:
     email:

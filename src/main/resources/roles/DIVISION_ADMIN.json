@@ -22,15 +22,33 @@
     {
       "element": "DISASTER_ALERT",
       "actions": [
-        "VIEW",
-        "CREATE",
-        "EDIT"
+        "VIEW"
       ]
     },
     {
       "element": "CITIZEN_REGISTRY",
       "actions": [
         "VIEW"
+      ]
+    },
+    {
+      "element": "NAV_USER_MANAGEMENT",
+      "actions": [
+        "VIEW"
+      ]
+    },
+    {
+      "element": "USER_MANAGEMENT",
+      "actions": [
+        "VIEW",
+        "CREATE"
+      ]
+    },
+    {
+      "element": "OFFICIAL_INVITE",
+      "actions": [
+        "VIEW",
+        "CREATE"
       ]
     }
   ]

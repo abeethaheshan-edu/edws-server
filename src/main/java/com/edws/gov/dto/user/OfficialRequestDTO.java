@@ -9,7 +9,6 @@ import jakarta.validation.constraints.Size;
 
 public record OfficialRequestDTO(
 
-        @NotBlank(message = "Full name is required")
         @Size(max = 120, message = "Full name must be at most 120 characters")
         String fullName,
 
@@ -17,14 +16,16 @@ public record OfficialRequestDTO(
         @Email(message = "Email must be a valid address")
         String email,
 
-        @NotBlank(message = "Telephone is required")
         @Size(max = 20, message = "Telephone must be at most 20 characters")
         String telephone,
 
         @NotNull(message = "Access role is required")
         Role role,
 
-        @NotNull(message = "Administrative scope is required")
+        /**
+         * Required for REVIEWER and DRAWER (NATIONAL, PROVINCE or DISTRICT).
+         * Ignored for every other role, whose level is fixed by the role.
+         */
         AdministrativeScope administrativeScope,
 
         String department,
@@ -37,6 +38,17 @@ public record OfficialRequestDTO(
 
         String gnDivisionId,
 
-        String reportsToAdminId
+        String reportsToAdminId,
+
+        String dsDivisionId,
+
+        /** Area names, accepted when the matching id is not sent. */
+        String province,
+
+        String district,
+
+        String dsDivision,
+
+        String gnDivision
 ) {
 }

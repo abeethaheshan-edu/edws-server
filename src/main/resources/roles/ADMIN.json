@@ -58,8 +58,6 @@
       "element": "DISASTER_ALERT",
       "actions": [
         "VIEW",
-        "CREATE",
-        "EDIT",
         "APPROVE"
       ]
     },
@@ -67,13 +65,6 @@
       "element": "CITIZEN_REGISTRY",
       "actions": [
         "VIEW"
-      ]
-    },
-    {
-      "element": "EMERGENCY_BROADCAST",
-      "actions": [
-        "VIEW",
-        "CREATE"
       ]
     },
     {

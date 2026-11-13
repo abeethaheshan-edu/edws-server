@@ -59,20 +59,7 @@ public class JwtService {
     }
 
     private String generate(User user, TokenType type, long ttlMs) {
-        System.out.println("TOKENGENERSTE"+ properties.toString() + user.getId() + " " + signingKey);
         Instant now = Instant.now();
-        String compact = Jwts.builder()
-                .id(UUID.randomUUID().toString())
-                .issuer(properties.issuer())
-                .subject(user.getId())
-                .claim("tokenType", type.name())
-                .claim("role", user.getRole() == null ? null : user.getRole().name())
-                .issuedAt(Date.from(now))
-                .expiration(Date.from(now.plusMillis(ttlMs)))
-                .signWith(signingKey, Jwts.SIG.HS256)
-                .compact();
-
-        System.out.println(compact + "TOKENNNN");
         return Jwts.builder()
                 .id(UUID.randomUUID().toString())
                 .issuer(properties.issuer())

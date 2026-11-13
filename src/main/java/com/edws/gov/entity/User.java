@@ -45,6 +45,9 @@ public class User extends BaseDocument {
     private District district;
 
     @DocumentReference(lazy = true)
+    private DsDivision dsDivision;
+
+    @DocumentReference(lazy = true)
     private GnDivision gnDivision;
 
     @GeoSpatialIndexed(type = GeoSpatialIndexType.GEO_2DSPHERE)
@@ -63,6 +66,25 @@ public class User extends BaseDocument {
     @DocumentReference(lazy = true)
     private User registeredBy;
 
+
+    /**
+     * The level this account works at, in the canonical vocabulary. Roles with a fixed
+     * level (every role except REVIEWER and DRAWER) ignore whatever is stored on the
+     * profile, so accounts created before levels existed still resolve correctly.
+     */
+    public AdministrativeScope level() {
+        if (this.role == null) {
+            return null;
+        }
+        AdministrativeScope fixed = this.role.fixedScope();
+        if (fixed != null) {
+            return fixed;
+        }
+        if (this.adminProfile == null || this.adminProfile.getAdministrativeScope() == null) {
+            return null;
+        }
+        return this.adminProfile.getAdministrativeScope().canonical();
+    }
 
     public UserResponseDTO toUserResponseDTO() {
         AddressDto addressDto = null;
@@ -96,29 +118,22 @@ public class User extends BaseDocument {
                 this.getRegisteredBy() != null ? this.getRegisteredBy().getId() : null,
                 this.isHouseHolder,
                 this.getCreatedAt(),
-                this.getUpdatedAt()
+                this.getUpdatedAt(),
+                this.level(),
+                this.getAdminProfile() != null ? this.getAdminProfile().getDesignation() : null,
+                this.getAdminProfile() != null ? this.getAdminProfile().getOfficeAddress() : null,
+                this.getAdminProfile() != null ? this.getAdminProfile().getReportsToAdminId() : null,
+                this.getProvince() != null ? this.getProvince().getId() : null,
+                this.getProvince() != null ? this.getProvince().getName() : null,
+                this.getDistrict() != null ? this.getDistrict().getId() : null,
+                this.getDistrict() != null ? this.getDistrict().getName() : null,
+                this.getDsDivision() != null ? this.getDsDivision().getId() : null,
+                this.getDsDivision() != null ? this.getDsDivision().getName() : null
         );
     }
 
     public AuthenticatedUserResponse toAuthenticatedResponse() {
-        AdministrativeScope administrativeScope = null;
-        if (this.getAdminProfile() != null) {
-            administrativeScope = this.getAdminProfile().getAdministrativeScope();
-        }
-
-        AuthenticatedUserResponse authenticatedUserResponse = new AuthenticatedUserResponse(
-                this.getId(),
-                this.getEmail(),
-                this.getProfile() != null ? this.getProfile().getFullName() : null,
-                this.getRole(),
-                this.getStatus(),
-                administrativeScope,
-                this.getPermissions() != null ? this.getPermissions() : Collections.emptySet(),
-                this.getGnDivision() != null ? this.getGnDivision().getId() : null,
-                this.isTempPassword(),
-                this.isHouseHolder());
-
-        System.out.println("SSSSSSSSS" + authenticatedUserResponse.id());
+        AdministrativeScope administrativeScope = this.level();
 
         return new AuthenticatedUserResponse(
                 this.getId(),
@@ -130,7 +145,10 @@ public class User extends BaseDocument {
                 this.getPermissions() != null ? this.getPermissions() : Collections.emptySet(),
                 this.getGnDivision() != null ? this.getGnDivision().getId() : null,
                 this.isTempPassword(),
-                this.isHouseHolder()
+                this.isHouseHolder(),
+                this.getProvince() != null ? this.getProvince().getId() : null,
+                this.getDistrict() != null ? this.getDistrict().getId() : null,
+                this.getDsDivision() != null ? this.getDsDivision().getId() : null
         );
     }
 

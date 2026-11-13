@@ -10,7 +10,11 @@ public interface GnDivisionRepository extends MongoRepository<GnDivision, String
 
     Optional<GnDivision> findByCode(String code);
 
+    Optional<GnDivision> findFirstByNameIgnoreCase(String name);
+
     List<GnDivision> findByDistrictId(String districtId);
+
+    List<GnDivision> findByDsDivisionId(String dsDivisionId);
 
     @Query("{ boundary: { $geoIntersects: { $geometry: { type: 'Point', coordinates: [ ?0, ?1 ] } } } }")
     Optional<GnDivision> findContaining(double lng, double lat);

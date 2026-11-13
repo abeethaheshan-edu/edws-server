@@ -29,14 +29,10 @@ public record AlertRequestDTO(
 
         List<@Valid AlertAttachmentDTO> attachments,
 
-        @NotNull(message = "Administrative scope is required")
         AreaScope areaScope,
 
-        @NotBlank(message = "Specific area is required")
         String areaName,
 
-        @NotNull(message = "Affected area boundary is required")
-        @Size(min = 3, message = "A boundary needs at least 3 points")
         List<@Valid AlertBoundaryPointDTO> boundary,
 
         @PositiveOrZero(message = "Estimated population cannot be negative")
@@ -51,6 +47,10 @@ public record AlertRequestDTO(
         @PositiveOrZero(message = "Casualties cannot be negative")
         Integer casualties,
 
-        String responseNotes
+        String responseNotes,
+
+        Boolean islandWide,
+
+        List<String> affectedDistrictIds
 ) {
 }

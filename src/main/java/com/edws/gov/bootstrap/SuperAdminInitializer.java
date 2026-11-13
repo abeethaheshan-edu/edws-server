@@ -1,8 +1,10 @@
 package com.edws.gov.bootstrap;
 
 import com.edws.gov.config.BootstrapProperties;
+import com.edws.gov.entity.AdminProfile;
 import com.edws.gov.entity.User;
 import com.edws.gov.entity.UserProfile;
+import com.edws.gov.enums.AdministrativeScope;
 import com.edws.gov.enums.Role;
 import com.edws.gov.enums.UserStatus;
 import com.edws.gov.repo.UserRepository;
@@ -36,7 +38,6 @@ public class SuperAdminInitializer implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        System.out.println(properties.toString());
         if (!properties.enabled()) {
             return;
         }
@@ -60,6 +61,9 @@ public class SuperAdminInitializer implements ApplicationRunner {
         admin.setRole(Role.SUPER_ADMIN);
         admin.setStatus(UserStatus.ACTIVE);
         admin.setProfile(profile);
+        admin.setAdminProfile(AdminProfile.builder()
+                .administrativeScope(AdministrativeScope.NATIONAL)
+                .build());
         admin.setTempPassword(true);
         admin.setHouseHolder(false);
 

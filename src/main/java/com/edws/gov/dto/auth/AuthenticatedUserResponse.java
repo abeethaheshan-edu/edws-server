@@ -18,6 +18,9 @@ public record AuthenticatedUserResponse(
         Set<Permission> permissions,
         String gnDivisionId,
         boolean mustChangePassword,
-        boolean houseHolder
+        boolean houseHolder,
+        String provinceId,
+        String districtId,
+        String dsDivisionId
 ) {
 }

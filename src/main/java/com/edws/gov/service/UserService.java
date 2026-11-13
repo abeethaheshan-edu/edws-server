@@ -16,12 +16,14 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.mongodb.core.geo.GeoJsonPoint;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.bson.types.ObjectId;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.util.*;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import com.edws.gov.dto.PageResponseDTO;
 import com.edws.gov.dto.user.CitizenMemberDTO;
@@ -101,8 +103,9 @@ public class UserService {
         }
 
         User savedUser = userRepository.save(citizen);
+        savePrimaryHome(request.address(), savedUser.getId(), division);
 
-        List<Address> properties  = saveOtherProperties(request.properties() , savedUser.getId());
+        List<Address> properties  = saveOtherProperties(request.properties() , savedUser.getId(), division);
         savedUser.setProperties(properties);
         User savedWithProperties = userRepository.save(savedUser);
 
@@ -218,14 +221,25 @@ public class UserService {
         return own;
     }
 
-    private List<Address> saveOtherProperties(List<AddressDto> requests, String householderId) {
+    private void savePrimaryHome(AddressDto home, String householderId, GnDivision residence) {
+        if (home == null) {
+            return;
+        }
+        Address primaryHome = new Address(home);
+        primaryHome.setHouseHolderId(householderId);
+        primaryHome.setGnDivision(residence.getId());
+        primaryHome.setPrimary(true);
+        addressRepo.save(primaryHome);
+    }
 
+    private List<Address> saveOtherProperties(List<AddressDto> requests, String householderId, GnDivision residence) {
         if (requests == null || requests.isEmpty()) {
             return Collections.emptyList();
         }
 
         Set<String> divisionIds = requests.stream()
                 .map(AddressDto::gnDivision)
+                .filter(id -> id != null && !id.isBlank())
                 .collect(Collectors.toSet());
 
         Map<String, GnDivision> divisions = gnDivisionRepository.findAllById(divisionIds)
@@ -233,28 +247,15 @@ public class UserService {
                 .collect(Collectors.toMap(GnDivision::getId, Function.identity()));
 
         List<Address> otherProperties = requests.stream()
-        .map(req -> {
-            GnDivision d = divisions.get(req.gnDivision());
-            Address address = new Address();
-            address.setHouseHolderId(householderId);
-            address.setGnDivision(d.getId());
-            address.setHouseName(req.houseName());
-            address.setHouseNo(req.houseNo());
-            address.setStreetAddress1(req.streetAddress1());
-            address.setStreetAddress2(req.streetAddress2());
-            address.setCity(req.city());
-            address.setZipCode(req.zipCode());
-            address.setPrimary(false);
-
-            if (req.latitude() != null && req.longitude() != null) {
-                address.setLocation(
-                        new GeoJsonPoint(req.longitude(), req.latitude())
-                );
-            }
-
-            return address;
-        })
-        .toList();
+                .map(request -> {
+                    GnDivision division = divisions.getOrDefault(request.gnDivision(), residence);
+                    Address property = new Address(request);
+                    property.setHouseHolderId(householderId);
+                    property.setGnDivision(division.getId());
+                    property.setPrimary(false);
+                    return property;
+                })
+                .toList();
 
         return addressRepo.saveAll(otherProperties);
     }
@@ -277,28 +278,17 @@ public class UserService {
         Pageable pageable = PageRequest.of(Math.max(0, page - 1), Math.max(1, pageSize),
                 Sort.by(Sort.Direction.DESC, "createdAt"));
 
-        Page<User> citizens = userRepository.findByGnDivisionAndRole(division, Role.USER, pageable);
-        String term = search == null ? "" : search.trim().toLowerCase();
+        String term = search == null ? "" : search.trim();
+        Page<User> citizens = term.isEmpty()
+                ? userRepository.findByGnDivisionAndRole(division, Role.USER, pageable)
+                : userRepository.searchCitizens(storedIdOf(division), Pattern.quote(term), pageable);
 
-        List<UserResponseDTO> items = citizens.getContent().stream()
-                .filter(citizen -> matchesSearch(citizen, term))
-                .map(User::toUserResponseDTO)
-                .toList();
-
-        return new PageResponseDTO<>(items, page, pageSize, citizens.getTotalElements());
+        return PageResponseDTO.of(citizens, User::toUserResponseDTO);
     }
 
-    private boolean matchesSearch(User citizen, String term) {
-        if (term.isEmpty()) {
-            return true;
-        }
-
-        UserProfile profile = citizen.getProfile();
-        String name = profile == null || profile.getFullName() == null ? "" : profile.getFullName().toLowerCase();
-        String nic = profile == null || profile.getNic() == null ? "" : profile.getNic().toLowerCase();
-        String email = citizen.getEmail() == null ? "" : citizen.getEmail().toLowerCase();
-
-        return name.contains(term) || nic.contains(term) || email.contains(term);
+    private Object storedIdOf(GnDivision division) {
+        String id = division.getId();
+        return ObjectId.isValid(id) ? new ObjectId(id) : id;
     }
 
     private List<FamilyMember> toMembers(List<CitizenMemberDTO> members) {

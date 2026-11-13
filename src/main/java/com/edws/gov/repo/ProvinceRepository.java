@@ -7,4 +7,6 @@ import java.util.Optional;
 public interface ProvinceRepository extends MongoRepository<Province, String> {
 
     Optional<Province> findByName(String name);
+
+    Optional<Province> findFirstByNameIgnoreCase(String name);
 }

@@ -2,12 +2,16 @@ package com.edws.gov.service;
 
 import com.edws.gov.config.FrontendProperties;
 import com.edws.gov.dto.auth.AuthenticatedUserResponse;
+import com.edws.gov.dto.auth.AcceptInvitationRequest;
 import com.edws.gov.dto.auth.ForgotPasswordRequest;
+import com.edws.gov.dto.auth.InvitationPreviewResponse;
+import com.edws.gov.dto.auth.JoinRequestContent;
 import com.edws.gov.dto.auth.LoginRequest;
 import com.edws.gov.dto.auth.OfficialInvitationContent;
 import com.edws.gov.dto.auth.PasswordResetContent;
 import com.edws.gov.dto.auth.ResetPasswordRequest;
 import com.edws.gov.dto.auth.UpdatePasswordRequest;
+import com.edws.gov.entity.InvitationToken;
 import com.edws.gov.entity.PasswordResetToken;
 import com.edws.gov.entity.User;
 import com.edws.gov.enums.Role;
@@ -18,7 +22,9 @@ import com.edws.gov.notification.NotificationChannel;
 import com.edws.gov.notification.NotificationRecipient;
 import com.edws.gov.notification.NotificationRequest;
 import com.edws.gov.notification.NotificationService;
+import com.edws.gov.repo.InvitationTokenRepository;
 import com.edws.gov.repo.PasswordResetTokenRepository;
+import com.edws.gov.repo.TeamSlotRepository;
 import com.edws.gov.repo.UserRepository;
 import com.edws.gov.security.AuthHeaders;
 import com.edws.gov.security.JwtService;
@@ -52,6 +58,7 @@ public class AuthService {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String RESET_TEMPLATE = "password-reset";
     private static final String INVITATION_TEMPLATE = "official-invitation";
+    private static final String JOIN_TEMPLATE = "official-join-request";
     private static final String ROLE_POLICY_LOCATION = "roles/";
 
     private final UserRepository userRepository;
@@ -61,6 +68,8 @@ public class AuthService {
     private final NotificationService notificationService;
     private final FrontendProperties frontend;
     private final SessionContext session;
+    private final InvitationTokenRepository invitationRepository;
+    private final TeamSlotRepository teamSlotRepository;
 
     private final Map<Role, String> rolePolicies = new EnumMap<>(Role.class);
 
@@ -70,7 +79,9 @@ public class AuthService {
                        JwtService jwtService,
                        NotificationService notificationService,
                        FrontendProperties frontend,
-                       SessionContext session) {
+                       SessionContext session,
+                       InvitationTokenRepository invitationRepository,
+                       TeamSlotRepository teamSlotRepository) {
         this.userRepository = userRepository;
         this.resetTokenRepository = resetTokenRepository;
         this.passwordEncoder = passwordEncoder;
@@ -78,6 +89,8 @@ public class AuthService {
         this.notificationService = notificationService;
         this.frontend = frontend;
         this.session = session;
+        this.invitationRepository = invitationRepository;
+        this.teamSlotRepository = teamSlotRepository;
     }
 
     @PostConstruct
@@ -223,6 +236,138 @@ public class AuthService {
         log.info("Invitation email queued for user {}", user.getId());
     }
 
+    public void sendJoinRequest(User user, User inviter) {
+        String rawToken = generateSecret(32);
+        long expiryHours = frontend.invitationExpiryHours();
+
+        invitationRepository.deleteByUserId(user.getId());
+        invitationRepository.save(InvitationToken.builder()
+                .userId(user.getId())
+                .tokenHash(sha256(rawToken))
+                .invitedById(inviter == null ? null : inviter.getId())
+                .expiresAt(Instant.now().plusSeconds(expiryHours * 3600))
+                .createdAt(Instant.now())
+                .build());
+
+        notificationService.send(NotificationRequest.builder()
+                .template(JOIN_TEMPLATE)
+                .channel(NotificationChannel.EMAIL)
+                .subject("You are invited to join eDWS")
+                .recipient(NotificationRecipient.builder()
+                        .userId(user.getId())
+                        .name(fullName(user))
+                        .email(user.getEmail())
+                        .phone(phone(user))
+                        .build())
+                .content(new JoinRequestContent(
+                        fullName(user),
+                        user.getEmail(),
+                        user.getRole() == null ? "" : user.getRole().name(),
+                        user.level() == null ? "" : user.level().name(),
+                        areaLabel(user),
+                        inviter == null ? null : fullName(inviter),
+                        frontend.joinLink(rawToken),
+                        expiryHours))
+                .build());
+
+        log.info("Join request issued for user {}", user.getId());
+    }
+
+    public void revokeInvitations(String userId) {
+        invitationRepository.deleteByUserId(userId);
+    }
+
+    public InvitationPreviewResponse previewInvitation(String rawToken) {
+        InvitationToken token = loadInvitation(rawToken);
+        User user = pendingUserOf(token);
+        String invitedBy = token.getInvitedById() == null ? null
+                : userRepository.findById(token.getInvitedById()).map(this::fullName).orElse(null);
+        return new InvitationPreviewResponse(
+                user.getEmail(),
+                fullName(user),
+                user.getRole(),
+                user.level(),
+                user.getProvince() == null ? null : user.getProvince().getName(),
+                user.getDistrict() == null ? null : user.getDistrict().getName(),
+                user.getDsDivision() == null ? null : user.getDsDivision().getName(),
+                user.getGnDivision() == null ? null : user.getGnDivision().getName(),
+                invitedBy,
+                token.getExpiresAt());
+    }
+
+    public void acceptInvitation(String rawToken, AcceptInvitationRequest request) {
+        assertConfirmationMatches(request.password(), request.confirmPassword());
+        InvitationToken token = loadInvitation(rawToken);
+        User user = pendingUserOf(token);
+
+        com.edws.gov.entity.UserProfile profile = user.getProfile() == null
+                ? new com.edws.gov.entity.UserProfile() : user.getProfile();
+        if (request.fullName() != null && !request.fullName().isBlank()) {
+            profile.setFullName(request.fullName().trim());
+        }
+        if (request.telephone() != null && !request.telephone().isBlank()) {
+            profile.setPhone(request.telephone().trim());
+        }
+        if (profile.getFullName() == null || profile.getFullName().isBlank()) {
+            throw new ApiException(ErrorCode.INVALID_PARAMETER, "Full name is required to join");
+        }
+        user.setProfile(profile);
+        user.setPassword(passwordEncoder.encode(request.password()));
+        user.setTempPassword(false);
+        user.setStatus(UserStatus.ACTIVE);
+        userRepository.save(user);
+
+        token.setUsedAt(Instant.now());
+        invitationRepository.save(token);
+
+        teamSlotRepository.findByUserId(user.getId()).ifPresent(slot -> {
+            slot.setStatus(com.edws.gov.enums.SlotStatus.FILLED);
+            teamSlotRepository.save(slot);
+        });
+
+        log.info("User {} accepted the join request", user.getId());
+    }
+
+    private InvitationToken loadInvitation(String rawToken) {
+        if (rawToken == null || rawToken.isBlank()) {
+            throw new ApiException(ErrorCode.INVITATION_INVALID);
+        }
+        InvitationToken token = invitationRepository.findByTokenHash(sha256(rawToken.trim()))
+                .orElseThrow(() -> new ApiException(ErrorCode.INVITATION_INVALID));
+        if (token.isUsed()) {
+            throw new ApiException(ErrorCode.INVITATION_INVALID);
+        }
+        if (token.isExpired()) {
+            throw new ApiException(ErrorCode.INVITATION_EXPIRED);
+        }
+        return token;
+    }
+
+    private User pendingUserOf(InvitationToken token) {
+        User user = userRepository.findById(token.getUserId())
+                .orElseThrow(() -> new ApiException(ErrorCode.INVITATION_INVALID));
+        if (user.getStatus() != UserStatus.PENDING) {
+            throw new ApiException(ErrorCode.INVITATION_INVALID);
+        }
+        return user;
+    }
+
+    private String areaLabel(User user) {
+        if (user.getGnDivision() != null) {
+            return user.getGnDivision().getName();
+        }
+        if (user.getDsDivision() != null) {
+            return user.getDsDivision().getName();
+        }
+        if (user.getDistrict() != null) {
+            return user.getDistrict().getName();
+        }
+        if (user.getProvince() != null) {
+            return user.getProvince().getName();
+        }
+        return "Sri Lanka";
+    }
+
     public String generateTemporaryPassword() {
         return "Temp" + generateSecret(6).replaceAll("[^A-Za-z0-9]", "") + "#1";
     }
@@ -291,7 +436,6 @@ public class AuthService {
     }
 
     private AuthResult issueTokens(User user) {
-        System.out.println(user.getId()+"USERCCC");
         return new AuthResult(
                 user.toAuthenticatedResponse(),
                 jwtService.generateAccessToken(user),

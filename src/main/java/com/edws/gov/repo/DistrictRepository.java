@@ -9,5 +9,7 @@ public interface DistrictRepository extends MongoRepository<District, String> {
 
     Optional<District> findByName(String name);
 
+    Optional<District> findFirstByNameIgnoreCase(String name);
+
     List<District> findByProvinceId(String provinceId);
 }

@@ -44,8 +44,6 @@
       "element": "DISASTER_ALERT",
       "actions": [
         "VIEW",
-        "CREATE",
-        "EDIT",
         "APPROVE"
       ]
     },

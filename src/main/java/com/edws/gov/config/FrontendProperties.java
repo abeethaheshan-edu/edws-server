@@ -7,7 +7,9 @@ public record FrontendProperties(
         String baseUrl,
         String resetPasswordPath,
         String loginPath,
-        long resetTokenExpiryMinutes
+        long resetTokenExpiryMinutes,
+        String joinPath,
+        long invitationExpiryHours
 ) {
 
     public FrontendProperties {
@@ -15,10 +17,16 @@ public record FrontendProperties(
         resetPasswordPath = isBlank(resetPasswordPath) ? "/auth/reset-password" : resetPasswordPath;
         loginPath = isBlank(loginPath) ? "/auth/login" : loginPath;
         resetTokenExpiryMinutes = resetTokenExpiryMinutes <= 0 ? 30 : resetTokenExpiryMinutes;
+        joinPath = isBlank(joinPath) ? "/auth/join" : joinPath;
+        invitationExpiryHours = invitationExpiryHours <= 0 ? 72 : invitationExpiryHours;
     }
 
     public String resetPasswordLink(String token) {
         return baseUrl + resetPasswordPath + "?token=" + token;
+    }
+
+    public String joinLink(String token) {
+        return baseUrl + joinPath + "?token=" + token;
     }
 
     public String loginLink() {

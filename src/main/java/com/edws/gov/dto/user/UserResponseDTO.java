@@ -1,5 +1,6 @@
 package com.edws.gov.dto.user;
 
+import com.edws.gov.enums.AdministrativeScope;
 import com.edws.gov.enums.Role;
 import com.edws.gov.enums.UserStatus;
 
@@ -20,7 +21,16 @@ public record UserResponseDTO(
         String registeredById,
         Boolean isHouseHolder,
         Instant createdAt,
-        Instant updatedAt
-
+        Instant updatedAt,
+        AdministrativeScope administrativeScope,
+        String department,
+        String officeAddress,
+        String reportsToAdminId,
+        String provinceId,
+        String provinceName,
+        String districtId,
+        String districtName,
+        String dsDivisionId,
+        String dsDivisionName
 ) {
 }

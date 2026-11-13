@@ -180,13 +180,13 @@ class UserServiceTest {
                 HEAD_EMAIL_RAW,
                 "Nimal Silva",
                 HEAD_NIC,
-                "0771234567",
+                "0771234567", null,
                 homeAddress(),
                 DIVISION_ID,
                 DISTRICT_ID,
                 PROVINCE_ID,
                 List.of(otherProperty()),
-                List.of());
+                List.of(), List.of());
 
         UserResponseDTO created = userService.createCitizen(request);
 
@@ -216,6 +216,12 @@ class UserServiceTest {
         assertEquals(DISTRICT_ID, persisted.getDistrict().getId());
         assertEquals(PROVINCE_ID, persisted.getProvince().getId());
         assertEquals(OFFICER_ID, persisted.getRegisteredBy().getId());
+
+        ArgumentCaptor<Address> primaryHomeCaptor = ArgumentCaptor.forClass(Address.class);
+        verify(addressRepo).save(primaryHomeCaptor.capture());
+        assertTrue(primaryHomeCaptor.getValue().isPrimary());
+        assertEquals(created.id(), primaryHomeCaptor.getValue().getHouseHolderId());
+        assertEquals(DIVISION_ID, primaryHomeCaptor.getValue().getGnDivision());
 
         ArgumentCaptor<List<Address>> addressCaptor = ArgumentCaptor.captor();
         verify(addressRepo).saveAll(addressCaptor.capture());
@@ -382,9 +388,9 @@ class UserServiceTest {
         givenExistingHouseholder();
 
         CitizenRequestDTO foreign = new CitizenRequestDTO(
-                "foreign@example.lk", "Foreign Member", "194412345678", "0779999999",
+                "foreign@example.lk", "Foreign Member", "194412345678", "0779999999", null,
                 homeAddress(), OTHER_DIVISION_ID, DISTRICT_ID, PROVINCE_ID,
-                List.of(), List.of());
+                List.of(), List.of(), List.of());
 
         ApiException thrown = assertThrows(ApiException.class,
                 () -> userService.saveFamilyMembers(List.of(foreign), HEAD_ID));
@@ -398,9 +404,9 @@ class UserServiceTest {
     @DisplayName("createCitizen refuses a GN division outside the officer's own")
     void rejectsForeignGnDivision() {
         CitizenRequestDTO request = new CitizenRequestDTO(
-                "outsider@example.lk", "Outsider Perera", "194412345678", "0779999999",
+                "outsider@example.lk", "Outsider Perera", "194412345678", "0779999999", null,
                 homeAddress(), OTHER_DIVISION_ID, DISTRICT_ID, PROVINCE_ID,
-                List.of(), List.of());
+                List.of(), List.of(), List.of());
 
         ApiException thrown = assertThrows(ApiException.class,
                 () -> userService.createCitizen(request));
@@ -416,9 +422,9 @@ class UserServiceTest {
         when(userRepository.existsByProfile_Nic(HEAD_NIC)).thenReturn(true);
 
         CitizenRequestDTO request = new CitizenRequestDTO(
-                "another@example.lk", "Another Person", HEAD_NIC, "0770000000",
+                "another@example.lk", "Another Person", HEAD_NIC, "0770000000", null,
                 homeAddress(), DIVISION_ID, DISTRICT_ID, PROVINCE_ID,
-                List.of(), List.of());
+                List.of(), List.of(), List.of());
 
         ApiException thrown = assertThrows(ApiException.class,
                 () -> userService.createCitizen(request));
@@ -432,9 +438,9 @@ class UserServiceTest {
     @DisplayName("createCitizen stores no address documents when no properties are supplied")
     void createCitizenWithoutProperties() {
         CitizenRequestDTO request = new CitizenRequestDTO(
-                "solo@example.lk", "Solo Fernando", "199712345678", "0771212121",
+                "solo@example.lk", "Solo Fernando", "199712345678", "0771212121", null,
                 homeAddress(), DIVISION_ID, DISTRICT_ID, PROVINCE_ID,
-                List.of(), List.of());
+                List.of(), List.of(), List.of());
 
         UserResponseDTO created = userService.createCitizen(request);
 
@@ -449,9 +455,9 @@ class UserServiceTest {
         officer.setGnDivision(null);
 
         CitizenRequestDTO request = new CitizenRequestDTO(
-                "nodiv@example.lk", "No Division", "199812345678", "0771313131",
+                "nodiv@example.lk", "No Division", "199812345678", "0771313131", null,
                 homeAddress(), null, null, null,
-                List.of(), List.of());
+                List.of(), List.of(), List.of());
 
         ApiException thrown = assertThrows(ApiException.class,
                 () -> userService.createCitizen(request));
@@ -467,9 +473,9 @@ class UserServiceTest {
         when(districtRepo.findById(DISTRICT_ID)).thenReturn(Optional.empty());
 
         CitizenRequestDTO request = new CitizenRequestDTO(
-                "orphan@example.lk", "Orphan Record", "199612345678", "0771414141",
+                "orphan@example.lk", "Orphan Record", "199612345678", "0771414141", null,
                 homeAddress(), DIVISION_ID, DISTRICT_ID, PROVINCE_ID,
-                List.of(), List.of());
+                List.of(), List.of(), List.of());
 
         ApiException thrown = assertThrows(ApiException.class,
                 () -> userService.createCitizen(request));
@@ -507,7 +513,7 @@ class UserServiceTest {
     }
 
     private CitizenRequestDTO familyMember(String email, String fullName, String nic, String phone) {
-        return new CitizenRequestDTO(email, fullName, nic, phone, homeAddress(),
-                DIVISION_ID, DISTRICT_ID, PROVINCE_ID, List.of(), List.of());
+        return new CitizenRequestDTO(email, fullName, nic, phone, null, homeAddress(),
+                DIVISION_ID, DISTRICT_ID, PROVINCE_ID, List.of(), List.of(), List.of());
     }
 }

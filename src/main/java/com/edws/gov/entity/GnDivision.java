@@ -21,6 +21,9 @@ public class GnDivision extends BaseDocument {
     private String districtId;
     private String provinceId;
 
+    @Indexed
+    private String dsDivisionId;
+
     @GeoSpatialIndexed(type = GeoSpatialIndexType.GEO_2DSPHERE)
     private GeoJsonMultiPolygon boundary;
 }

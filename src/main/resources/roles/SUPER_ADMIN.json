@@ -59,18 +59,7 @@
     {
       "element": "DISASTER_ALERT",
       "actions": [
-        "VIEW",
-        "CREATE",
-        "EDIT",
-        "DELETE",
-        "APPROVE"
-      ]
-    },
-    {
-      "element": "EMERGENCY_BROADCAST",
-      "actions": [
-        "VIEW",
-        "CREATE"
+        "VIEW"
       ]
     }
   ]

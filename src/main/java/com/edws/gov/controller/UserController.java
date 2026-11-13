@@ -4,6 +4,8 @@ import com.edws.gov.common.ApiResponse;
 import com.edws.gov.dto.PageResponseDTO;
 import com.edws.gov.dto.user.OfficialRequestDTO;
 import com.edws.gov.dto.user.OfficialTeamRequestDTO;
+import com.edws.gov.dto.user.TeamSlotAssignRequest;
+import com.edws.gov.dto.user.TeamSlotDTO;
 import com.edws.gov.dto.user.CitizenRequestDTO;
 import com.edws.gov.dto.user.UserResponseDTO;
 import com.edws.gov.security.SecurityRoutes;
@@ -27,7 +29,6 @@ import org.springframework.web.bind.annotation.RestController;
 import java.net.URI;
 import java.util.List;
 
-
 @RestController
 @RequestMapping(SecurityRoutes.Users.BASE)
 public class UserController {
@@ -40,7 +41,7 @@ public class UserController {
         this.officialService = officialService;
     }
 
-    @HasRole({Role.SUPER_ADMIN, Role.ADMIN, Role.PROVINCE_ADMIN, Role.DISTRICT_ADMIN})
+    @HasRole({Role.SUPER_ADMIN, Role.ADMIN, Role.PROVINCE_ADMIN, Role.DISTRICT_ADMIN, Role.DIVISION_ADMIN})
     @GetMapping(SecurityRoutes.Users.OFFICIALS)
     public ResponseEntity<ApiResponse<PageResponseDTO<UserResponseDTO>>> findOfficials(
             @RequestParam(defaultValue = "") String search,
@@ -52,14 +53,14 @@ public class UserController {
                 officialService.findAll(search, role, page, pageSize)));
     }
 
-    @HasRole({Role.SUPER_ADMIN, Role.ADMIN, Role.PROVINCE_ADMIN, Role.DISTRICT_ADMIN})
+    @HasRole({Role.SUPER_ADMIN, Role.ADMIN, Role.PROVINCE_ADMIN, Role.DISTRICT_ADMIN, Role.DIVISION_ADMIN})
     @GetMapping(SecurityRoutes.Users.OFFICIAL_BY_ID)
     public ResponseEntity<ApiResponse<UserResponseDTO>> findOfficial(@PathVariable String userId) {
         return ResponseEntity.ok(ApiResponse.of("Official retrieved successfully",
                 officialService.findById(userId)));
     }
 
-    @HasRole({Role.SUPER_ADMIN, Role.ADMIN, Role.PROVINCE_ADMIN, Role.DISTRICT_ADMIN})
+    @HasRole({Role.SUPER_ADMIN, Role.ADMIN, Role.PROVINCE_ADMIN, Role.DISTRICT_ADMIN, Role.DIVISION_ADMIN})
     @PostMapping(SecurityRoutes.Users.OFFICIALS)
     public ResponseEntity<ApiResponse<UserResponseDTO>> createOfficial(
             @Valid @RequestBody OfficialRequestDTO request) {
@@ -70,7 +71,7 @@ public class UserController {
                 .body(ApiResponse.of("Invitation sent successfully to the official's email", created));
     }
 
-    @HasRole({Role.SUPER_ADMIN, Role.ADMIN})
+    @HasRole({Role.SUPER_ADMIN, Role.ADMIN, Role.PROVINCE_ADMIN, Role.DISTRICT_ADMIN, Role.DIVISION_ADMIN})
     @PutMapping(SecurityRoutes.Users.OFFICIAL_BY_ID)
     public ResponseEntity<ApiResponse<UserResponseDTO>> updateOfficial(
             @PathVariable String userId,
@@ -80,14 +81,14 @@ public class UserController {
                 officialService.update(userId, request)));
     }
 
-    @HasRole({Role.SUPER_ADMIN})
+    @HasRole({Role.SUPER_ADMIN, Role.ADMIN, Role.PROVINCE_ADMIN, Role.DISTRICT_ADMIN, Role.DIVISION_ADMIN})
     @DeleteMapping(SecurityRoutes.Users.OFFICIAL_BY_ID)
     public ResponseEntity<ApiResponse<Void>> deleteOfficial(@PathVariable String userId) {
         officialService.delete(userId);
         return ResponseEntity.ok(ApiResponse.message("Official removed successfully"));
     }
 
-    @HasRole({Role.SUPER_ADMIN, Role.ADMIN})
+    @HasRole({Role.SUPER_ADMIN, Role.ADMIN, Role.PROVINCE_ADMIN, Role.DISTRICT_ADMIN})
     @PutMapping(SecurityRoutes.Users.OFFICIAL_TEAM)
     public ResponseEntity<ApiResponse<UserResponseDTO>> assignTeam(
             @PathVariable String userId,
@@ -95,6 +96,28 @@ public class UserController {
 
         return ResponseEntity.ok(ApiResponse.of("Team updated successfully",
                 officialService.assignTeam(userId, request)));
+    }
+
+    @HasRole({Role.SUPER_ADMIN, Role.ADMIN, Role.PROVINCE_ADMIN, Role.DISTRICT_ADMIN, Role.DIVISION_ADMIN})
+    @PostMapping(SecurityRoutes.Users.OFFICIAL_INVITATION)
+    public ResponseEntity<ApiResponse<Void>> resendInvitation(@PathVariable String userId) {
+        officialService.resendInvitation(userId);
+        return ResponseEntity.ok(ApiResponse.message("Join request sent"));
+    }
+
+    @HasRole({Role.SUPER_ADMIN, Role.ADMIN, Role.PROVINCE_ADMIN, Role.DISTRICT_ADMIN})
+    @GetMapping(SecurityRoutes.Users.TEAM_SLOTS)
+    public ResponseEntity<ApiResponse<List<TeamSlotDTO>>> teamSlots() {
+        return ResponseEntity.ok(ApiResponse.of("Team slots retrieved successfully", officialService.teamSlots()));
+    }
+
+    @HasRole({Role.SUPER_ADMIN, Role.ADMIN, Role.PROVINCE_ADMIN, Role.DISTRICT_ADMIN})
+    @PutMapping(SecurityRoutes.Users.TEAM_SLOT_ASSIGN)
+    public ResponseEntity<ApiResponse<UserResponseDTO>> assignSlot(
+            @PathVariable String slotId,
+            @Valid @RequestBody TeamSlotAssignRequest request) {
+        return ResponseEntity.ok(ApiResponse.of("Join request sent to the assigned email",
+                officialService.assignSlot(slotId, request)));
     }
 
     @GnOfficerOnly
@@ -120,8 +143,10 @@ public class UserController {
 
     @GnOfficerOnly
     @PostMapping(SecurityRoutes.Users.ADDRESS)
-    public ResponseEntity<ApiResponse<UserResponseDTO>> saveFamilyMembers(@Valid @RequestBody List<CitizenRequestDTO> request) {
-        UserResponseDTO created = userService.saveFamilyMembers(request,"");
+    public ResponseEntity<ApiResponse<UserResponseDTO>> saveFamilyMembers(
+            @PathVariable String householderId,
+            @Valid @RequestBody List<CitizenRequestDTO> request) {
+        UserResponseDTO created = userService.saveFamilyMembers(request, householderId);
         return ResponseEntity
                 .created(URI.create(SecurityRoutes.Users.BASE + "/citizens/" + created.id()))
                 .body(ApiResponse.of(created));

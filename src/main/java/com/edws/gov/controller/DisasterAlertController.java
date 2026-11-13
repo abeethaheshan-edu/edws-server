@@ -2,7 +2,12 @@ package com.edws.gov.controller;
 
 import com.edws.gov.common.ApiResponse;
 import com.edws.gov.dto.PageResponseDTO;
+import com.edws.gov.dto.alert.AlertAcknowledgementDTO;
+import com.edws.gov.dto.alert.AlertDecisionRequest;
 import com.edws.gov.dto.alert.AlertRequestDTO;
+import com.edws.gov.dto.alert.AlertWorkflowDTO;
+import com.edws.gov.dto.impact.ImpactPreviewRequest;
+import com.edws.gov.dto.impact.ImpactReport;
 import com.edws.gov.dto.alert.AlertResponseDTO;
 import com.edws.gov.dto.alert.AlertStatusRequestDTO;
 import com.edws.gov.enums.AlertStatus;
@@ -10,6 +15,7 @@ import com.edws.gov.enums.DisasterType;
 import com.edws.gov.enums.Role;
 import com.edws.gov.security.SecurityRoutes;
 import com.edws.gov.security.annotation.HasRole;
+import com.edws.gov.service.AlertWorkflowService;
 import com.edws.gov.service.DisasterAlertService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -24,17 +30,22 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
+import java.util.List;
 
 @RestController
 @RequestMapping(SecurityRoutes.Alerts.BASE)
 public class DisasterAlertController {
 
     private final DisasterAlertService alertService;
+    private final AlertWorkflowService workflowService;
 
-    public DisasterAlertController(DisasterAlertService alertService) {
+    public DisasterAlertController(DisasterAlertService alertService, AlertWorkflowService workflowService) {
         this.alertService = alertService;
+        this.workflowService = workflowService;
     }
 
+    @HasRole({Role.SUPER_ADMIN, Role.ADMIN, Role.PROVINCE_ADMIN, Role.DISTRICT_ADMIN,
+            Role.DIVISION_ADMIN, Role.REVIEWER, Role.DRAWER, Role.GN_OFFICER, Role.FIELD_OFFICER})
     @GetMapping(SecurityRoutes.Alerts.ALL)
     public ResponseEntity<ApiResponse<PageResponseDTO<AlertResponseDTO>>> findAll(
             @RequestParam(defaultValue = "") String search,
@@ -47,16 +58,19 @@ public class DisasterAlertController {
                 alertService.findAll(search, type, status, page, pageSize)));
     }
 
+    @HasRole({Role.SUPER_ADMIN, Role.ADMIN, Role.PROVINCE_ADMIN, Role.DISTRICT_ADMIN,
+            Role.DIVISION_ADMIN, Role.REVIEWER, Role.DRAWER, Role.GN_OFFICER, Role.FIELD_OFFICER})
     @GetMapping(SecurityRoutes.Alerts.DETAILS)
     public ResponseEntity<ApiResponse<AlertResponseDTO>> findById(@PathVariable String alertId) {
         return ResponseEntity.ok(ApiResponse.of("Alert retrieved successfully",
                 alertService.findById(alertId)));
     }
 
+    @HasRole({Role.DRAWER})
     @PostMapping(SecurityRoutes.Alerts.CREATE)
     public ResponseEntity<ApiResponse<AlertResponseDTO>> create(
             @Valid @RequestBody AlertRequestDTO request,
-            @RequestParam(defaultValue = "PENDING_REVIEW") AlertStatus status) {
+            @RequestParam(defaultValue = "PENDING") AlertStatus status) {
 
         AlertResponseDTO created = alertService.create(request, status);
 
@@ -65,19 +79,18 @@ public class DisasterAlertController {
                 .body(ApiResponse.of("Alert saved successfully", created));
     }
 
-    @HasRole({Role.SUPER_ADMIN, Role.ADMIN, Role.PROVINCE_ADMIN, Role.DISTRICT_ADMIN,
-            Role.DIVISION_ADMIN})
+    @HasRole({Role.DRAWER})
     @PutMapping(SecurityRoutes.Alerts.BY_ID)
     public ResponseEntity<ApiResponse<AlertResponseDTO>> update(
             @PathVariable String alertId,
             @Valid @RequestBody AlertRequestDTO request,
-            @RequestParam(defaultValue = "PENDING_REVIEW") AlertStatus status) {
+            @RequestParam(defaultValue = "PENDING") AlertStatus status) {
 
         return ResponseEntity.ok(ApiResponse.of("Alert updated successfully",
                 alertService.update(alertId, request, status)));
     }
 
-    @HasRole({Role.SUPER_ADMIN, Role.ADMIN, Role.PROVINCE_ADMIN})
+    @HasRole({Role.ADMIN, Role.PROVINCE_ADMIN, Role.DISTRICT_ADMIN})
     @PutMapping(SecurityRoutes.Alerts.STATUS)
     public ResponseEntity<ApiResponse<AlertResponseDTO>> changeStatus(
             @PathVariable String alertId,
@@ -87,10 +100,84 @@ public class DisasterAlertController {
                 alertService.changeStatus(alertId, request)));
     }
 
-    @HasRole({Role.SUPER_ADMIN, Role.ADMIN})
+    @HasRole({Role.DRAWER})
     @DeleteMapping(SecurityRoutes.Alerts.BY_ID)
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable String alertId) {
         alertService.delete(alertId);
         return ResponseEntity.ok(ApiResponse.message("Alert deleted successfully"));
+    }
+
+    @GetMapping(SecurityRoutes.Alerts.WORKFLOW)
+    public ResponseEntity<ApiResponse<AlertWorkflowDTO>> workflow(@PathVariable String alertId) {
+        return ResponseEntity.ok(ApiResponse.of("Approval chain retrieved successfully",
+                workflowService.workflow(alertId)));
+    }
+
+    @HasRole({Role.DRAWER})
+    @PostMapping(SecurityRoutes.Alerts.SUBMIT)
+    public ResponseEntity<ApiResponse<AlertResponseDTO>> submit(@PathVariable String alertId) {
+        return ResponseEntity.ok(ApiResponse.of("Alert submitted for review",
+                AlertResponseDTO.from(workflowService.submit(alertId))));
+    }
+
+    @HasRole({Role.REVIEWER, Role.ADMIN, Role.PROVINCE_ADMIN, Role.DISTRICT_ADMIN})
+    @PostMapping(SecurityRoutes.Alerts.APPROVE)
+    public ResponseEntity<ApiResponse<AlertWorkflowDTO>> approve(
+            @PathVariable String alertId,
+            @Valid @RequestBody(required = false) AlertDecisionRequest request) {
+        return ResponseEntity.ok(ApiResponse.of("Approval recorded",
+                workflowService.approve(alertId, request == null ? null : request.note())));
+    }
+
+    @HasRole({Role.REVIEWER, Role.ADMIN, Role.PROVINCE_ADMIN, Role.DISTRICT_ADMIN})
+    @PostMapping(SecurityRoutes.Alerts.REVISION)
+    public ResponseEntity<ApiResponse<AlertWorkflowDTO>> requestRevision(
+            @PathVariable String alertId,
+            @Valid @RequestBody AlertDecisionRequest request) {
+        return ResponseEntity.ok(ApiResponse.of("Revision requested",
+                workflowService.requestRevision(alertId, request.note())));
+    }
+
+    @HasRole({Role.REVIEWER, Role.ADMIN, Role.PROVINCE_ADMIN, Role.DISTRICT_ADMIN})
+    @PostMapping(SecurityRoutes.Alerts.REJECT)
+    public ResponseEntity<ApiResponse<AlertWorkflowDTO>> reject(
+            @PathVariable String alertId,
+            @Valid @RequestBody AlertDecisionRequest request) {
+        return ResponseEntity.ok(ApiResponse.of("Alert rejected",
+                workflowService.reject(alertId, request.note())));
+    }
+
+    @HasRole({Role.DIVISION_ADMIN})
+    @PostMapping(SecurityRoutes.Alerts.ACKNOWLEDGE)
+    public ResponseEntity<ApiResponse<AlertWorkflowDTO>> acknowledge(@PathVariable String alertId) {
+        return ResponseEntity.ok(ApiResponse.of("Receipt recorded", workflowService.acknowledge(alertId)));
+    }
+
+    @GetMapping(SecurityRoutes.Alerts.ACKNOWLEDGEMENTS)
+    public ResponseEntity<ApiResponse<List<AlertAcknowledgementDTO>>> acknowledgements(@PathVariable String alertId) {
+        return ResponseEntity.ok(ApiResponse.of("Acknowledgements retrieved successfully",
+                workflowService.workflow(alertId).acknowledgements()));
+    }
+
+    @HasRole({Role.PROVINCE_ADMIN, Role.DISTRICT_ADMIN})
+    @PostMapping(SecurityRoutes.Alerts.HEAD_OFFICE_REVISION)
+    public ResponseEntity<ApiResponse<AlertWorkflowDTO>> requestHeadOfficeRevision(
+            @PathVariable String alertId,
+            @Valid @RequestBody AlertDecisionRequest request) {
+        return ResponseEntity.ok(ApiResponse.of("Revision request sent to head office",
+                workflowService.requestHeadOfficeRevision(alertId, request.note())));
+    }
+
+    @HasRole({Role.SUPER_ADMIN, Role.ADMIN, Role.PROVINCE_ADMIN, Role.DISTRICT_ADMIN, Role.REVIEWER, Role.DRAWER})
+    @PostMapping(SecurityRoutes.Alerts.IMPACT_PREVIEW)
+    public ResponseEntity<ApiResponse<ImpactReport>> previewImpact(@Valid @RequestBody ImpactPreviewRequest request) {
+        return ResponseEntity.ok(ApiResponse.of("Affected area calculated", alertService.previewImpact(request)));
+    }
+
+    @HasRole({Role.SUPER_ADMIN, Role.ADMIN, Role.PROVINCE_ADMIN, Role.DISTRICT_ADMIN, Role.DIVISION_ADMIN,
+            Role.REVIEWER, Role.DRAWER})
+    @GetMapping(SecurityRoutes.Alerts.IMPACT)
+    public ResponseEntity<ApiResponse<ImpactReport>> impact(@PathVariable String alertId) {
+        return ResponseEntity.ok(ApiResponse.of("Affected area calculated", alertService.impactOf(alertId)));
     }
 }

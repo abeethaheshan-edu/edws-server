@@ -2,7 +2,9 @@ package com.edws.gov.controller;
 
 import com.edws.gov.common.ApiResponse;
 import com.edws.gov.dto.auth.AuthenticatedUserResponse;
+import com.edws.gov.dto.auth.AcceptInvitationRequest;
 import com.edws.gov.dto.auth.ForgotPasswordRequest;
+import com.edws.gov.dto.auth.InvitationPreviewResponse;
 import com.edws.gov.dto.auth.LoginRequest;
 import com.edws.gov.dto.auth.ResetPasswordRequest;
 import com.edws.gov.dto.auth.UpdatePasswordRequest;
@@ -93,5 +95,17 @@ public class AuthController {
         authService.updatePassword(request);
 
         return ResponseEntity.ok(ApiResponse.message("Password updated successfully"));
+    }
+
+    @GetMapping(SecurityRoutes.Auth.INVITATION)
+    public ResponseEntity<ApiResponse<InvitationPreviewResponse>> previewInvitation(@PathVariable String token) {
+        return ResponseEntity.ok(ApiResponse.of("Join request found", authService.previewInvitation(token)));
+    }
+
+    @PostMapping(SecurityRoutes.Auth.INVITATION_ACCEPT)
+    public ResponseEntity<ApiResponse<Void>> acceptInvitation(@PathVariable String token,
+                                                              @Valid @RequestBody AcceptInvitationRequest request) {
+        authService.acceptInvitation(token, request);
+        return ResponseEntity.ok(ApiResponse.message("You have joined, please sign in"));
     }
 }

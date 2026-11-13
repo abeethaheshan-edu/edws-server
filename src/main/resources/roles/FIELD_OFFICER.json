@@ -16,8 +16,7 @@
     {
       "element": "DISASTER_ALERT",
       "actions": [
-        "VIEW",
-        "CREATE"
+        "VIEW"
       ]
     },
     {

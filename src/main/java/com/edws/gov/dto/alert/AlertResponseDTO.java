@@ -1,6 +1,8 @@
 package com.edws.gov.dto.alert;
 
 import com.edws.gov.entity.DisasterAlert;
+import com.edws.gov.entity.ImpactSummary;
+import com.edws.gov.enums.AdministrativeScope;
 import com.edws.gov.enums.AlertSeverity;
 import com.edws.gov.enums.AlertStatus;
 import com.edws.gov.enums.AreaScope;
@@ -29,7 +31,15 @@ public record AlertResponseDTO(
         String createdById,
         String createdByName,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        AdministrativeScope creationLevel,
+        boolean islandWide,
+        List<String> affectedDistrictIds,
+        List<String> affectedProvinceIds,
+        Instant submittedAt,
+        Instant releasedAt,
+        Double areaSquareKm,
+        ImpactSummary impact
 ) {
 
     public static AlertResponseDTO from(DisasterAlert alert) {
@@ -65,7 +75,15 @@ public record AlertResponseDTO(
                 alert.getCreatedById(),
                 alert.getCreatedByName(),
                 alert.getCreatedAt(),
-                alert.getUpdatedAt()
+                alert.getUpdatedAt(),
+                alert.getCreationLevel(),
+                alert.isIslandWide(),
+                alert.getAffectedDistrictIds() == null ? List.of() : alert.getAffectedDistrictIds(),
+                alert.getAffectedProvinceIds() == null ? List.of() : alert.getAffectedProvinceIds(),
+                alert.getSubmittedAt(),
+                alert.getReleasedAt(),
+                alert.getAreaSquareKm(),
+                alert.getImpact()
         );
     }
 }

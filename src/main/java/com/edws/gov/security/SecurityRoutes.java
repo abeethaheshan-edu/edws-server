@@ -27,6 +27,8 @@ public final class SecurityRoutes {
         public static final String FORGOT_PASSWORD = "/password/forgot";
         public static final String RESET_PASSWORD = "/password/reset/{token}";
         public static final String UPDATE_PASSWORD = "/password/update";
+        public static final String INVITATION = "/invitations/{token}";
+        public static final String INVITATION_ACCEPT = "/invitations/{token}/accept";
 
         public static final String ABS_LOGIN = BASE + LOGIN;
         public static final String ABS_REFRESH = BASE + REFRESH;
@@ -36,6 +38,7 @@ public final class SecurityRoutes {
         public static final String ABS_FORGOT_PASSWORD = BASE + FORGOT_PASSWORD;
         public static final String ABS_RESET_PASSWORD = BASE + "/password/reset/**";
         public static final String ABS_UPDATE_PASSWORD = BASE + UPDATE_PASSWORD;
+        public static final String ABS_INVITATIONS = BASE + "/invitations/**";
     }
 
     public static final class Users {
@@ -53,6 +56,9 @@ public final class SecurityRoutes {
         public static final String OFFICIALS = "/officials";
         public static final String OFFICIAL_BY_ID = "/officials/{userId}";
         public static final String OFFICIAL_TEAM = "/officials/{userId}/team";
+        public static final String OFFICIAL_INVITATION = "/officials/{userId}/invitation";
+        public static final String TEAM_SLOTS = "/team-slots";
+        public static final String TEAM_SLOT_ASSIGN = "/team-slots/{slotId}/assign";
 
         public static final String ABS_ALL = BASE + "/**";
     }
@@ -68,6 +74,43 @@ public final class SecurityRoutes {
         public static final String BY_ID = "/{alertId}";
         public static final String DETAILS = "/{alertId}/details";
         public static final String STATUS = "/{alertId}/status";
+        public static final String SUBMIT = "/{alertId}/submit";
+        public static final String APPROVE = "/{alertId}/approve";
+        public static final String REVISION = "/{alertId}/revision";
+        public static final String REJECT = "/{alertId}/reject";
+        public static final String WORKFLOW = "/{alertId}/workflow";
+        public static final String ACKNOWLEDGE = "/{alertId}/acknowledge";
+        public static final String ACKNOWLEDGEMENTS = "/{alertId}/acknowledgements";
+        public static final String HEAD_OFFICE_REVISION = "/{alertId}/head-office-revision";
+        public static final String IMPACT = "/{alertId}/impact";
+        public static final String IMPACT_PREVIEW = "/impact/preview";
+
+        public static final String ABS_ALL = BASE + "/**";
+    }
+
+    public static final class Areas {
+
+        private Areas() {
+        }
+
+        public static final String BASE = "/areas";
+        public static final String PROVINCES = "/provinces";
+        public static final String DISTRICTS = "/districts";
+        public static final String DS_DIVISIONS = "/ds-divisions";
+        public static final String DS_DIVISIONS_IMPORT = "/ds-divisions/import";
+        public static final String GN_DIVISIONS = "/gn-divisions";
+        public static final String GN_DIVISIONS_IMPORT = "/gn-divisions/import";
+
+        public static final String ABS_ALL = BASE + "/**";
+    }
+
+    public static final class ThirdParties {
+
+        private ThirdParties() {
+        }
+
+        public static final String BASE = "/third-parties";
+        public static final String BY_ID = "/{thirdPartyId}";
 
         public static final String ABS_ALL = BASE + "/**";
     }
@@ -89,6 +132,7 @@ public final class SecurityRoutes {
             Auth.ABS_REFRESH,
             Auth.ABS_FORGOT_PASSWORD,
             Auth.ABS_RESET_PASSWORD,
+            Auth.ABS_INVITATIONS,
             Infra.ERROR,
             Infra.HEALTH,
             Infra.HEALTH_PROBES,
@@ -102,6 +146,8 @@ public final class SecurityRoutes {
             Auth.ABS_UPDATE_PASSWORD,
             Users.ABS_ALL,
             Alerts.ABS_ALL,
+            Areas.ABS_ALL,
+            ThirdParties.ABS_ALL,
             Infra.ACTUATOR_ALL
     };
 

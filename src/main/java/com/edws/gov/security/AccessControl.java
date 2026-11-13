@@ -1,7 +1,6 @@
 package com.edws.gov.security;
 
 import com.edws.gov.entity.User;
-import com.edws.gov.enums.AdministrativeScope;
 import com.edws.gov.enums.Permission;
 import com.edws.gov.enums.Role;
 import org.springframework.stereotype.Component;
@@ -19,10 +18,7 @@ public class AccessControl {
 
     public boolean isGnOfficer() {
         return session.getCurrentUserOrEmpty()
-                .map(user -> user.getRole() == Role.GN_OFFICER
-                        && user.getAdminProfile() != null
-                        && user.getAdminProfile().getAdministrativeScope() == AdministrativeScope.GRAMA_NILADHARI
-                        && user.getGnDivision() != null)
+                .map(user -> user.getRole() == Role.GN_OFFICER && user.getGnDivision() != null)
                 .orElse(false);
     }
 

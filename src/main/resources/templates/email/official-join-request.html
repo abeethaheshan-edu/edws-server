@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8" />
+  <title>Join eDWS</title>
+</head>
+<body style="margin:0;padding:24px;background-color:#f6f8fd;font-family:Arial,Helvetica,sans-serif;color:#0b1c30;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background-color:#ffffff;border:1px solid #eceef6;border-radius:12px;">
+  <tr>
+    <td style="padding:24px 32px;border-bottom:1px solid #eceef6;">
+      <p style="margin:0;font-size:18px;font-weight:bold;">DMC Sri Lanka</p>
+      <p style="margin:2px 0 0;font-size:11px;letter-spacing:1.5px;color:#6b7280;text-transform:uppercase;">Early Warning System</p>
+    </td>
+  </tr>
+  <tr>
+    <td style="padding:32px;">
+      <h1 style="margin:0 0 12px;font-size:20px;">You are invited to join eDWS</h1>
+
+      <p style="margin:0 0 16px;font-size:14px;line-height:1.6;">
+        Hello <span th:text="${content.fullName} ?: 'Officer'">Officer</span>,
+      </p>
+
+      <p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#434656;">
+        <span th:if="${content.invitedBy}"><span th:text="${content.invitedBy}">An administrator</span> has invited you</span><span th:unless="${content.invitedBy}">You have been invited</span>
+        to join the Early Disaster Warning System. Open the link below to accept and set your own password.
+      </p>
+
+      <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 24px;background-color:#f4f7fd;border-radius:8px;">
+        <tr>
+          <td style="padding:16px 20px;font-size:13px;color:#6b7280;">Email</td>
+          <td style="padding:16px 20px;font-size:14px;font-weight:bold;text-align:right;" th:text="${content.email}">name@dmc.gov.lk</td>
+        </tr>
+        <tr>
+          <td style="padding:0 20px 16px;font-size:13px;color:#6b7280;">Role</td>
+          <td style="padding:0 20px 16px;font-size:14px;font-weight:bold;text-align:right;" th:text="${content.role}">REVIEWER</td>
+        </tr>
+        <tr>
+          <td style="padding:0 20px 16px;font-size:13px;color:#6b7280;">Level and area</td>
+          <td style="padding:0 20px 16px;font-size:14px;font-weight:bold;text-align:right;"><span th:text="${content.level}">DISTRICT</span>, <span th:text="${content.area}">Kalutara</span></td>
+        </tr>
+      </table>
+
+      <p style="margin:0 0 24px;">
+        <a th:href="${content.joinLink}" href="#"
+           style="display:inline-block;padding:12px 24px;background-color:#1a5cf3;color:#ffffff;font-size:14px;font-weight:bold;text-decoration:none;border-radius:8px;">
+          Accept and Join
+        </a>
+      </p>
+
+      <p style="margin:0;font-size:13px;color:#6b7280;">
+        This link works once and expires in <span th:text="${content.expiryHours}">72</span> hours. If you were not expecting this invitation, ignore this email or contact the Disaster Management Centre.
+      </p>
+    </td>
+  </tr>
+  <tr>
+    <td style="padding:16px 32px;border-top:1px solid #eceef6;font-size:11px;color:#9aa1b1;">
+      Disaster Management Centre, Sri Lanka. This is an automated message, please do not reply.
+    </td>
+  </tr>
+</table>
+</body>
+</html>
