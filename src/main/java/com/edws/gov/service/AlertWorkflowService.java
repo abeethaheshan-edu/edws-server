@@ -53,6 +53,7 @@ public class AlertWorkflowService {
     private final ProvinceRepository provinceRepository;
     private final DistrictRepository districtRepository;
     private final OfficerDirectory officerDirectory;
+    private final ApprovalPool approvalPool;
     private final ImpactService impactService;
     private final SessionContext session;
     private final ApplicationEventPublisher events;
@@ -63,6 +64,7 @@ public class AlertWorkflowService {
                                 ProvinceRepository provinceRepository,
                                 DistrictRepository districtRepository,
                                 OfficerDirectory officerDirectory,
+                                ApprovalPool approvalPool,
                                 ImpactService impactService,
                                 SessionContext session,
                                 ApplicationEventPublisher events) {
@@ -72,6 +74,7 @@ public class AlertWorkflowService {
         this.provinceRepository = provinceRepository;
         this.districtRepository = districtRepository;
         this.officerDirectory = officerDirectory;
+        this.approvalPool = approvalPool;
         this.impactService = impactService;
         this.session = session;
         this.events = events;
@@ -88,25 +91,22 @@ public class AlertWorkflowService {
             throw new ApiException(ErrorCode.ACCESS_DENIED, "Only a Drawer of the creating team can submit this alert");
         }
         boolean resubmission = alert.getStatus() == AlertStatus.REVISION_REQUESTED;
-        AlertWorkflow.submit(alert, buildChain(alert));
+        AlertWorkflow.submit(alert, buildChain(alert, alert.isImmediate()));
         ImpactSummary impact = impactService.summaryFor(alert);
         alert.setImpact(impact);
         alert.setEstimatedPopulation((int) Math.min(Integer.MAX_VALUE, impact.getPeople()));
-        alert.setUpdatedAt(Instant.now());
-        DisasterAlert saved = alertRepository.save(alert);
-        record(saved, drawer, resubmission ? AlertAction.RESUBMITTED : AlertAction.SUBMITTED, null, null, null);
-        return saved;
+        record(alert, drawer, resubmission ? AlertAction.RESUBMITTED : AlertAction.SUBMITTED, null, null, null);
+        return saveAndAssign(alert);
     }
 
     public AlertWorkflowDTO approve(String alertId, String comment) {
         User actor = session.getCurrentUser();
         DisasterAlert alert = loadVisible(alertId, actor);
         ApprovalStep step = AlertWorkflow.approve(alert, actor, trimToNull(comment));
-        alert.setUpdatedAt(Instant.now());
-        DisasterAlert saved = alertRepository.save(alert);
 
         AlertAction action = step.getStage() == StepStage.REVIEW ? AlertAction.REVIEWED : AlertAction.APPROVED;
-        record(saved, actor, action, step.getOrder(), step.getComment(), null);
+        record(alert, actor, action, step.getOrder(), step.getComment(), null);
+        DisasterAlert saved = saveAndAssign(alert);
         if (saved.getStatus() == AlertStatus.APPROVED) {
             record(saved, actor, AlertAction.RELEASED, step.getOrder(), null, null);
             events.publishEvent(new AlertReleasedEvent(saved.getId()));
@@ -118,30 +118,80 @@ public class AlertWorkflowService {
     public AlertWorkflowDTO requestRevision(String alertId, String note) {
         User actor = session.getCurrentUser();
         DisasterAlert alert = loadVisible(alertId, actor);
-        ApprovalStep step = AlertWorkflow.currentStep(alert);
+        ApprovalStep step = AlertWorkflow.stepFor(alert, actor);
         StepPerson responsible = AlertWorkflow.requestRevision(alert, actor, note);
-        alert.setUpdatedAt(Instant.now());
-        DisasterAlert saved = alertRepository.save(alert);
-        record(saved, actor, AlertAction.REVISION_REQUESTED, step.getOrder(), saved.getRevisionNote(), responsible);
-        return describe(saved, actor);
+        record(alert, actor, AlertAction.REVISION_REQUESTED, step.getOrder(), alert.getRevisionNote(), responsible);
+        return describe(saveAndAssign(alert), actor);
     }
 
     public AlertWorkflowDTO reject(String alertId, String reason) {
         User actor = session.getCurrentUser();
         DisasterAlert alert = loadVisible(alertId, actor);
-        ApprovalStep step = AlertWorkflow.currentStep(alert);
-        AlertWorkflow.reject(alert, actor, reason);
+        ApprovalStep step = AlertWorkflow.reject(alert, actor, reason);
         alert.setUpdatedAt(Instant.now());
         DisasterAlert saved = alertRepository.save(alert);
         record(saved, actor, AlertAction.REJECTED, step.getOrder(), saved.getRejectReason(), null);
         return describe(saved, actor);
     }
 
+    public AlertWorkflowDTO assignStep(String alertId, int stepOrder, String assigneeId) {
+        User admin = session.getCurrentUser();
+        DisasterAlert alert = loadVisible(alertId, admin);
+        ApprovalStep step = AlertWorkflow.step(alert, stepOrder);
+        if (!step.isAdministeredBy(admin)) {
+            throw new ApiException(ErrorCode.ACCESS_DENIED, "Only the Admin of this step's level and area can assign it");
+        }
+        User assignee = approvalPool.membersFor(step).stream()
+                .filter(member -> member.getId().equals(assigneeId))
+                .findFirst()
+                .orElseThrow(() -> new ApiException(ErrorCode.INVALID_PARAMETER,
+                        "The chosen officer is not in the pool for this step"));
+        boolean reassignment = !step.isUnassigned();
+        AlertWorkflow.assign(alert, step, StepPerson.of(assignee));
+        step.setWaitingForAdmin(false);
+        alert.setUpdatedAt(Instant.now());
+        DisasterAlert saved = alertRepository.save(alert);
+        record(saved, admin, reassignment ? AlertAction.REASSIGNED : AlertAction.ASSIGNED,
+                step.getOrder(), "Assigned by the Admin", StepPerson.of(assignee));
+        return describe(saved, admin);
+    }
+
+    public AlertWorkflowDTO changeImmediate(String alertId, boolean immediate) {
+        User admin = session.getCurrentUser();
+        DisasterAlert alert = loadVisible(alertId, admin);
+        if (admin.getRole() != Role.ADMIN) {
+            throw new ApiException(ErrorCode.ACCESS_DENIED, "Only the National Admin decides whether an alert is immediate");
+        }
+        AlertWorkflow.changeImmediate(alert, immediate, buildChain(alert, immediate));
+        record(alert, admin, AlertAction.IMMEDIATE_CHANGED, null,
+                immediate ? "Immediate: released after the national approval"
+                        : "Normal flow: province and district approvals are required", null);
+        return describe(saveAndAssign(alert), admin);
+    }
+
+    public void releaseStepsOf(User officer) {
+        for (DisasterAlert alert : approvalPool.alertsAssignedTo(officer.getId())) {
+            for (ApprovalStep step : AlertWorkflow.activeSteps(alert)) {
+                if (step.isAssignedTo(officer)) {
+                    AlertWorkflow.assign(alert, step, null);
+                    record(alert, officer, AlertAction.UNASSIGNED, step.getOrder(), "The officer is not available", null);
+                }
+            }
+            saveAndAssign(alert);
+        }
+    }
+
+    public void assignWaitingSteps() {
+        approvalPool.alertsWithUnassignedSteps().forEach(this::saveAndAssign);
+    }
+
     public AlertWorkflowDTO acknowledge(String alertId) {
         User actor = session.getCurrentUser();
         DisasterAlert alert = loadVisible(alertId, actor);
-        if (actor.getRole() != Role.DIVISION_ADMIN) {
-            throw new ApiException(ErrorCode.ACCESS_DENIED, "Only a Divisional Secretariat Admin acknowledges alerts");
+        if (!mayAcknowledge(actor, alert)) {
+            throw new ApiException(ErrorCode.ACCESS_DENIED,
+                    "A Divisional Secretariat Admin acknowledges alerts for the division, "
+                            + "and head office acknowledges province and district alerts");
         }
         if (alert.getStatus() == null || !alert.getStatus().isReleased()) {
             throw new ApiException(ErrorCode.INVALID_ALERT_STATE, "Only a released alert can be acknowledged");
@@ -153,6 +203,8 @@ public class AlertWorkflowService {
                     .userId(actor.getId())
                     .name(person.getName())
                     .email(person.getEmail())
+                    .role(actor.getRole())
+                    .level(actor.level())
                     .dsDivisionId(actor.getDsDivision() == null ? null : actor.getDsDivision().getId())
                     .dsDivisionName(actor.getDsDivision() == null ? null : actor.getDsDivision().getName())
                     .districtId(actor.getDistrict() == null ? null : actor.getDistrict().getId())
@@ -161,6 +213,35 @@ public class AlertWorkflowService {
             record(alert, actor, AlertAction.ACKNOWLEDGED, null, null, null);
         }
         return describe(alert, actor);
+    }
+
+    private boolean mayAcknowledge(User actor, DisasterAlert alert) {
+        boolean divisionAdmin = actor.getRole() == Role.DIVISION_ADMIN;
+        boolean headOffice = actor.getRole() == Role.ADMIN
+                || (actor.getRole() == Role.APPROVER && actor.level() == AdministrativeScope.NATIONAL);
+        boolean createdBelowHeadOffice = alert.getCreationLevel() != AdministrativeScope.NATIONAL;
+        return divisionAdmin || (headOffice && createdBelowHeadOffice);
+    }
+
+    private DisasterAlert saveAndAssign(DisasterAlert alert) {
+        for (ApprovalStep step : AlertWorkflow.activeSteps(alert)) {
+            if (!step.isUnassigned()) {
+                continue;
+            }
+            User picked = approvalPool.pickFor(step, alert).orElse(null);
+            if (picked != null) {
+                AlertWorkflow.assign(alert, step, StepPerson.of(picked));
+                step.setWaitingForAdmin(false);
+                recordBySystem(alert, AlertAction.ASSIGNED, step.getOrder(),
+                        "Assigned by the pool: available with the fewest pending alerts", StepPerson.of(picked));
+            } else if (!step.isWaitingForAdmin()) {
+                step.setWaitingForAdmin(true);
+                recordBySystem(alert, AlertAction.UNASSIGNED, step.getOrder(),
+                        "Nobody in the pool is available. Returned to the Admin", null);
+            }
+        }
+        alert.setUpdatedAt(Instant.now());
+        return alertRepository.save(alert);
     }
 
     public AlertWorkflowDTO requestHeadOfficeRevision(String alertId, String note) {
@@ -200,14 +281,13 @@ public class AlertWorkflowService {
         return alert;
     }
 
-    private List<ApprovalStep> buildChain(DisasterAlert alert) {
+    private List<ApprovalStep> buildChain(DisasterAlert alert, boolean immediate) {
         RelatedDistrict origin = originOf(alert);
         List<RelatedDistrict> affected = relatedDistricts(alert.getAffectedDistrictIds());
         List<ApprovalStep> chain = AlertWorkflow.buildChain(
-                alert.getCreationLevel(), alert.isIslandWide(), origin, affected);
+                alert.getCreationLevel(), alert.isIslandWide(), immediate, origin, affected);
         for (ApprovalStep step : chain) {
-            List<StepPerson> candidates = officerDirectory
-                    .activeOfficers(step.getRole(), step.getLevel(), step.getProvinceId(), step.getDistrictId())
+            List<StepPerson> candidates = approvalPool.membersFor(step)
                     .stream()
                     .filter(officer -> !AlertWorkflow.isCreator(alert, officer))
                     .map(StepPerson::of)
@@ -230,7 +310,8 @@ public class AlertWorkflowService {
             return List.of();
         }
         return districtRepository.findAllById(districtIds).stream()
-                .map(district -> new RelatedDistrict(district.getId(), district.getName(), district.getProvinceId(), null))
+                .map(district -> new RelatedDistrict(district.getId(), district.getName(), district.getProvinceId(),
+                        provinceRepository.findById(district.getProvinceId()).map(Province::getName).orElse(null)))
                 .toList();
     }
 
@@ -255,11 +336,26 @@ public class AlertWorkflowService {
                 .build());
     }
 
+    private void recordBySystem(DisasterAlert alert, AlertAction action, Integer stepOrder,
+                                String note, StepPerson responsible) {
+        recordRepository.insert(AlertApprovalRecord.builder()
+                .alertId(alert.getId())
+                .action(action)
+                .stepOrder(stepOrder)
+                .actorName("Approval pool")
+                .note(note)
+                .responsibleId(responsible == null ? null : responsible.getId())
+                .responsibleName(responsible == null ? null : responsible.getName())
+                .responsibleEmail(responsible == null ? null : responsible.getEmail())
+                .at(Instant.now())
+                .build());
+    }
+
     private AlertWorkflowDTO describe(DisasterAlert alert, User viewer) {
-        ApprovalStep current = AlertWorkflow.isInProgress(alert) ? AlertWorkflow.currentStep(alert) : null;
+        List<ApprovalStep> active = AlertWorkflow.activeSteps(alert);
+        ApprovalStep mine = AlertWorkflow.stepFor(alert, viewer);
         List<AlertStepDTO> steps = alert.getChain() == null ? List.of()
-                : alert.getChain().stream().map(step -> AlertStepDTO.of(step, step == current)).toList();
-        boolean myTurn = AlertWorkflow.isTurnOf(alert, viewer);
+                : alert.getChain().stream().map(step -> AlertStepDTO.of(step, active.contains(step))).toList();
 
         return new AlertWorkflowDTO(
                 alert.getId(),
@@ -267,12 +363,14 @@ public class AlertWorkflowService {
                 alert.getStatus(),
                 alert.getCreationLevel(),
                 alert.isIslandWide(),
+                alert.isImmediate(),
                 new StepPerson(alert.getCreatedById(), alert.getCreatedByName(), alert.getCreatedByEmail()),
                 steps,
-                current == null ? null : current.getOrder(),
-                current == null ? null : current.getStage(),
-                myTurn,
-                allowedActions(alert, viewer, myTurn),
+                active.stream().map(ApprovalStep::getOrder).toList(),
+                mine == null ? null : mine.getOrder(),
+                mine == null ? null : mine.getStage(),
+                mine != null,
+                allowedActions(alert, viewer, mine != null),
                 alert.getRevisionNote(),
                 alert.getRevisionRequestedBy(),
                 alert.getRevisionResponsible(),
@@ -292,13 +390,21 @@ public class AlertWorkflowService {
         boolean teamDrawer = viewer.getRole() == Role.DRAWER && AlertVisibility.isOnCreatingTeam(viewer, alert);
         boolean withDrawer = alert.getStatus() == AlertStatus.DRAFT
                 || (alert.getStatus() == AlertStatus.REVISION_REQUESTED
-                && alert.getCurrentStep() == AlertWorkflow.DRAWER_TURN);
+                && AlertWorkflow.isReturnedToDrawer(alert));
         if (teamDrawer && withDrawer) {
             actions.addAll(List.of("EDIT", "SUBMIT"));
         }
         boolean released = alert.getStatus() != null && alert.getStatus().isReleased();
-        if (released && viewer.getRole() == Role.DIVISION_ADMIN) {
+        if (released && mayAcknowledge(viewer, alert)) {
             actions.add("ACKNOWLEDGE");
+        }
+        boolean administersAnActiveStep = AlertWorkflow.activeSteps(alert).stream()
+                .anyMatch(step -> step.isAdministeredBy(viewer));
+        if (administersAnActiveStep) {
+            actions.add("ASSIGN");
+        }
+        if (viewer.getRole() == Role.ADMIN && canStillChangeImmediate(alert)) {
+            actions.add("CHANGE_IMMEDIATE");
         }
         boolean lowerAdmin = viewer.getRole() == Role.PROVINCE_ADMIN || viewer.getRole() == Role.DISTRICT_ADMIN;
         if (lowerAdmin && alert.getStatus() == AlertStatus.APPROVED
@@ -306,6 +412,15 @@ public class AlertWorkflowService {
             actions.add("REQUEST_HEAD_OFFICE_REVISION");
         }
         return actions;
+    }
+
+    private boolean canStillChangeImmediate(DisasterAlert alert) {
+        boolean nationalAreaAlert = alert.getCreationLevel() == AdministrativeScope.NATIONAL && !alert.isIslandWide();
+        boolean nationalApprovalGiven = alert.getChain() != null && alert.getChain().stream().anyMatch(step ->
+                step.getLevel() == AdministrativeScope.NATIONAL && step.getStage() == StepStage.APPROVAL
+                        && step.getStatus() == com.edws.gov.enums.StepStatus.APPROVED);
+        boolean open = alert.getStatus() == AlertStatus.DRAFT || AlertWorkflow.isInProgress(alert);
+        return nationalAreaAlert && open && !nationalApprovalGiven;
     }
 
     private List<AlertAcknowledgementDTO> acknowledgements(DisasterAlert alert) {
@@ -316,23 +431,26 @@ public class AlertWorkflowService {
                 .findByAlertIdOrderByAtAsc(alert.getId()).stream()
                 .collect(Collectors.toMap(AlertAcknowledgement::getUserId, Function.identity(), (first, second) -> first));
 
-        List<User> expected = alert.isIslandWide()
+        List<User> expected = new ArrayList<>(alert.isIslandWide()
                 ? officerDirectory.activeOfficers(Role.DIVISION_ADMIN)
-                : officerDirectory.activeOfficersInDistricts(Role.DIVISION_ADMIN, alert.getAffectedDistrictIds());
+                : officerDirectory.activeOfficersInDistricts(Role.DIVISION_ADMIN, alert.getAffectedDistrictIds()));
+        if (alert.getCreationLevel() != AdministrativeScope.NATIONAL) {
+            expected.addAll(officerDirectory.activeOfficers(Role.ADMIN));
+        }
 
         List<AlertAcknowledgementDTO> rows = new ArrayList<>();
         for (User admin : expected) {
             AlertAcknowledgement receipt = received.remove(admin.getId());
             StepPerson person = StepPerson.of(admin);
             rows.add(new AlertAcknowledgementDTO(
-                    admin.getId(), person.getName(), person.getEmail(),
+                    admin.getId(), person.getName(), person.getEmail(), admin.getRole(),
                     admin.getDsDivision() == null ? null : admin.getDsDivision().getId(),
                     admin.getDsDivision() == null ? null : admin.getDsDivision().getName(),
                     receipt != null,
                     receipt == null ? null : receipt.getAt()));
         }
         for (AlertAcknowledgement receipt : received.values()) {
-            rows.add(new AlertAcknowledgementDTO(receipt.getUserId(), receipt.getName(), receipt.getEmail(),
+            rows.add(new AlertAcknowledgementDTO(receipt.getUserId(), receipt.getName(), receipt.getEmail(), receipt.getRole(),
                     receipt.getDsDivisionId(), receipt.getDsDivisionName(), true, receipt.getAt()));
         }
         return rows;

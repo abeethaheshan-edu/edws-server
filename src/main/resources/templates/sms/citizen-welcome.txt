@@ -1,0 +1,1 @@
+DMC eDWS: you are registered for disaster warnings. Sign in with [(${content.email})] and temporary password [(${content.temporaryPassword})], then set your own password.

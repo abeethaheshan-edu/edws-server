@@ -392,7 +392,7 @@ public class OfficialService {
 
     private void ensureDefaultSlots(AdministrativeScope level, Area area) {
         List<TeamSlot> existing = slotsOf(level, area);
-        for (Role role : List.of(Role.REVIEWER, Role.DRAWER)) {
+        for (Role role : List.of(Role.APPROVER, Role.REVIEWER, Role.DRAWER)) {
             boolean present = existing.stream().anyMatch(slot -> slot.isDefaultSlot() && slot.getRole() == role);
             if (!present) {
                 teamSlotRepository.save(newSlot(role, level, area, true));

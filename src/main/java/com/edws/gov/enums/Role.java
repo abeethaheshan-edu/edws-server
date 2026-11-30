@@ -11,6 +11,7 @@ public enum Role implements ExpressionTemplateValueProvider {
     PROVINCE_ADMIN,
     DISTRICT_ADMIN,
     DIVISION_ADMIN,
+    APPROVER,
     REVIEWER,
     DRAWER,
     GN_OFFICER,
@@ -28,7 +29,7 @@ public enum Role implements ExpressionTemplateValueProvider {
             case DISTRICT_ADMIN -> AdministrativeScope.DISTRICT;
             case DIVISION_ADMIN -> AdministrativeScope.DIVISION;
             case GN_OFFICER -> AdministrativeScope.GN_DIVISION;
-            case REVIEWER, DRAWER, USER -> null;
+            case APPROVER, REVIEWER, DRAWER, USER -> null;
         };
     }
 
@@ -44,7 +45,7 @@ public enum Role implements ExpressionTemplateValueProvider {
 
     /** Reviewer and Drawer: the two team roles that sit under an Admin at the same level. */
     public boolean isTeamRole() {
-        return this == REVIEWER || this == DRAWER;
+        return this == APPROVER || this == REVIEWER || this == DRAWER;
     }
 
     /** Roles that manage other accounts. */

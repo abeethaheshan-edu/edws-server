@@ -42,3 +42,5 @@ env/
 env
 application-local.yaml
 /storage
+### Claude build helper ###
+claude-*

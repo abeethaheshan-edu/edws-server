@@ -18,6 +18,10 @@ public record AlertStepDTO(
         String areaName,
         StepStatus status,
         boolean current,
+        Integer dependsOn,
+        StepPerson assignee,
+        Instant assignedAt,
+        boolean waitingForAdmin,
         List<StepPerson> candidates,
         StepPerson actedBy,
         Instant actedAt,
@@ -25,7 +29,8 @@ public record AlertStepDTO(
 ) {
     public static AlertStepDTO of(ApprovalStep step, boolean current) {
         return new AlertStepDTO(step.getOrder(), step.getStage(), step.getRole(), step.getLevel(),
-                step.getAreaName(), step.getStatus(), current, step.getCandidates(), step.getActedBy(),
+                step.getAreaName(), step.getStatus(), current, step.getDependsOn(), step.getAssignee(),
+                step.getAssignedAt(), step.isWaitingForAdmin(), step.getCandidates(), step.getActedBy(),
                 step.getActedAt(), step.getComment());
     }
 }

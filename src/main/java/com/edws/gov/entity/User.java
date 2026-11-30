@@ -36,6 +36,8 @@ public class User extends BaseDocument {
     private UserProfile profile;
     private AdminProfile adminProfile;
 
+    private Boolean available = Boolean.TRUE;
+
     private Set<Permission> permissions = new HashSet<>();
 
     @DocumentReference(lazy = true)
@@ -86,6 +88,10 @@ public class User extends BaseDocument {
         return this.adminProfile.getAdministrativeScope().canonical();
     }
 
+    public boolean isAvailableForWork() {
+        return !Boolean.FALSE.equals(this.available);
+    }
+
     public UserResponseDTO toUserResponseDTO() {
         AddressDto addressDto = null;
         if (this.getProfile() != null && this.getProfile().getAddress() != null) {
@@ -128,7 +134,8 @@ public class User extends BaseDocument {
                 this.getDistrict() != null ? this.getDistrict().getId() : null,
                 this.getDistrict() != null ? this.getDistrict().getName() : null,
                 this.getDsDivision() != null ? this.getDsDivision().getId() : null,
-                this.getDsDivision() != null ? this.getDsDivision().getName() : null
+                this.getDsDivision() != null ? this.getDsDivision().getName() : null,
+                this.isAvailableForWork()
         );
     }
 
@@ -148,7 +155,8 @@ public class User extends BaseDocument {
                 this.isHouseHolder(),
                 this.getProvince() != null ? this.getProvince().getId() : null,
                 this.getDistrict() != null ? this.getDistrict().getId() : null,
-                this.getDsDivision() != null ? this.getDsDivision().getId() : null
+                this.getDsDivision() != null ? this.getDsDivision().getId() : null,
+                this.isAvailableForWork()
         );
     }
 

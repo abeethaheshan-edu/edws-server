@@ -16,6 +16,12 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.mongodb.core.geo.GeoJsonPoint;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import com.edws.gov.dto.auth.CitizenWelcomeContent;
+import com.edws.gov.dto.user.UpdateCitizenRequest;
+import com.edws.gov.notification.NotificationChannel;
+import com.edws.gov.notification.NotificationRecipient;
+import com.edws.gov.notification.NotificationRequest;
+import com.edws.gov.notification.NotificationService;
 import org.bson.types.ObjectId;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,6 +55,8 @@ public class UserService {
     private final ProvinceRepository provinceRepo;
     private final DistrictRepository districtRepo;
     private final AddressRepository addressRepo;
+    private final NotificationService notificationService;
+    private final HouseholdRemoval householdRemoval;
 
     public UserService(UserRepository userRepository,
                        GnDivisionRepository gnDivisionRepository,
@@ -57,7 +65,9 @@ public class UserService {
                        AccessControl access,
                        ProvinceRepository provinceRepo,
                        DistrictRepository districtRepo,
-                       AddressRepository addressRepo
+                       AddressRepository addressRepo,
+                       NotificationService notificationService,
+                       HouseholdRemoval householdRemoval
                        ) {
         this.userRepository = userRepository;
         this.gnDivisionRepository = gnDivisionRepository;
@@ -67,6 +77,8 @@ public class UserService {
         this.provinceRepo = provinceRepo;
         this.districtRepo = districtRepo;
         this.addressRepo = addressRepo;
+        this.notificationService = notificationService;
+        this.householdRemoval = householdRemoval;
     }
 
     @Transactional
@@ -108,6 +120,7 @@ public class UserService {
         List<Address> properties  = saveOtherProperties(request.properties() , savedUser.getId(), division);
         savedUser.setProperties(properties);
         User savedWithProperties = userRepository.save(savedUser);
+        sendWelcome(savedWithProperties, temporaryPassword);
 
         return savedWithProperties.toUserResponseDTO();
     }
@@ -163,6 +176,7 @@ public class UserService {
         }
 
         List<User> savedMembers = userRepository.saveAll(members);
+        savedMembers.forEach(member -> sendWelcome(member, credentials.get(member)));
         List<User> household = householder.getFamilyMembers() == null ? new ArrayList<>() : new ArrayList<>(householder.getFamilyMembers());
         household.addAll(savedMembers);
         householder.setFamilyMembers(household);
@@ -219,6 +233,63 @@ public class UserService {
                     "provinceId does not match the GN division");
         }
         return own;
+    }
+
+    public UserResponseDTO updateCitizen(String citizenId, UpdateCitizenRequest request) {
+        GnDivision division = resolveOfficerDivision(session.getCurrentUser());
+        User citizen = loadCitizenInDivision(citizenId, division);
+
+        UserProfile profile = citizen.getProfile() == null ? new UserProfile() : citizen.getProfile();
+        if (request.fullName() != null && !request.fullName().isBlank()) {
+            profile.setFullName(request.fullName().trim());
+        }
+        if (request.phone() != null && !request.phone().isBlank()) {
+            profile.setPhone(request.phone());
+        }
+        if (request.address() != null) {
+            profile.setAddress(new Address(request.address()));
+            replacePrimaryHome(request.address(), citizen.getId(), division);
+        }
+        citizen.setProfile(profile);
+        if (request.status() != null) {
+            citizen.setStatus(request.status());
+        }
+        return userRepository.save(citizen).toUserResponseDTO();
+    }
+
+    public void removeCitizen(String citizenId) {
+        User officer = session.getCurrentUser();
+        User citizen = loadCitizenInDivision(citizenId, resolveOfficerDivision(officer));
+        householdRemoval.removeCitizenAndPersonalData(citizen);
+        log.info("Officer {} removed citizen {} from the register", officer.getId(), citizenId);
+    }
+
+    private void replacePrimaryHome(AddressDto home, String householderId, GnDivision residence) {
+        addressRepo.findByHouseHolderId(householderId).stream()
+                .filter(Address::isPrimary)
+                .forEach(addressRepo::delete);
+        savePrimaryHome(home, householderId, residence);
+    }
+
+    private void sendWelcome(User citizen, String temporaryPassword) {
+        String fullName = citizen.getProfile() == null ? null : citizen.getProfile().getFullName();
+        String phone = citizen.getProfile() == null ? null : citizen.getProfile().getPhone();
+        NotificationRecipient recipient = NotificationRecipient.builder()
+                .userId(citizen.getId())
+                .name(fullName)
+                .email(citizen.getEmail())
+                .phone(phone)
+                .build();
+        CitizenWelcomeContent content = new CitizenWelcomeContent(fullName, citizen.getEmail(), temporaryPassword);
+        for (NotificationChannel channel : List.of(NotificationChannel.EMAIL, NotificationChannel.SMS)) {
+            notificationService.send(NotificationRequest.builder()
+                    .template("citizen-welcome")
+                    .channel(channel)
+                    .subject("You are registered for disaster warnings")
+                    .recipient(recipient)
+                    .content(content)
+                    .build());
+        }
     }
 
     private void savePrimaryHome(AddressDto home, String householderId, GnDivision residence) {

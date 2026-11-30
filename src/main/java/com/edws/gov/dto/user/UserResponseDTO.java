@@ -31,6 +31,7 @@ public record UserResponseDTO(
         String districtId,
         String districtName,
         String dsDivisionId,
-        String dsDivisionName
+        String dsDivisionName,
+        boolean available
 ) {
 }

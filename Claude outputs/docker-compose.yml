@@ -1,0 +1,39 @@
+# RabbitMQ message broker for EDWS notifications.
+#
+#   docker compose up -d        start the broker
+#   docker compose down         stop it (data is kept in the named volume)
+#
+# Management UI:  http://localhost:15672   (user: edws  pass: edws)
+# AMQP port:      5672
+#
+# Then point the backend at it in .env:
+#   NOTIFICATION_QUEUE=rabbit
+#   RABBIT_HOST=localhost
+#   RABBIT_PORT=5672
+#   RABBIT_USER=edws
+#   RABBIT_PASS=edws
+#
+# Leave NOTIFICATION_QUEUE unset (or =memory) and the app runs without RabbitMQ.
+
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: edws-rabbitmq
+    hostname: edws-rabbitmq
+    ports:
+      - "5672:5672"      # AMQP
+      - "15672:15672"    # management UI
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBIT_USER:-edws}
+      RABBITMQ_DEFAULT_PASS: ${RABBIT_PASS:-edws}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  rabbitmq-data:

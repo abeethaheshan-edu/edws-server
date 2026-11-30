@@ -50,6 +50,7 @@ class JoinRequestTest {
 
     @Mock private UserRepository userRepository;
     @Mock private PasswordResetTokenRepository resetTokenRepository;
+    @Mock private com.edws.gov.repo.RefreshTokenRepository refreshTokenRepository;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private JwtService jwtService;
     @Mock private NotificationService notificationService;
@@ -63,7 +64,7 @@ class JoinRequestTest {
     @BeforeEach
     void setUp() {
         FrontendProperties frontend = new FrontendProperties("http://localhost:4200", null, null, 30, null, 72);
-        authService = new AuthService(userRepository, resetTokenRepository, passwordEncoder, jwtService,
+        authService = new AuthService(userRepository, resetTokenRepository, refreshTokenRepository, passwordEncoder, jwtService,
                 notificationService, frontend, session, invitationRepository, teamSlotRepository);
 
         invited = new User();

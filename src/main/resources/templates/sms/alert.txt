@@ -1,0 +1,1 @@
+DMC ALERT [(${content.severity})]: [(${content.title})]. Area: [(${content.areaName})]. [(${content.shortDescription})] Ref [(${content.referenceCode})]

@@ -1,5 +1,7 @@
 package com.edws.gov.entity;
 
+import com.edws.gov.enums.AdministrativeScope;
+import com.edws.gov.enums.Role;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -25,6 +27,8 @@ public class AlertAcknowledgement {
     private String userId;
     private String name;
     private String email;
+    private Role role;
+    private AdministrativeScope level;
     private String dsDivisionId;
     private String dsDivisionName;
     private String districtId;

@@ -1,0 +1,1366 @@
+{
+  "info": {
+    "name": "EDWS API - End to End",
+    "description": "Early Disaster Warning System API walkthrough.\n\nSetup:\n1. Set the collection variable baseUrl (default http://localhost:8080/api/v1).\n2. Set authEmail / authPassword, then run 1. Auth > Login.\n3. Work top to bottom. The approval chain needs you to log in as different roles (creation and approval must be different people).\n\nTokens: login reads X-Access-Token / X-Refresh-Token from the response headers and saves them; the collection sends Authorization: Bearer {{accessToken}} on every request except the public ones.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/api/v1"
+    },
+    {
+      "key": "authEmail",
+      "value": "superadmin@dmc.gov.lk"
+    },
+    {
+      "key": "authPassword",
+      "value": ""
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "refreshToken",
+      "value": ""
+    },
+    {
+      "key": "provinceId",
+      "value": ""
+    },
+    {
+      "key": "districtId",
+      "value": ""
+    },
+    {
+      "key": "officerId",
+      "value": ""
+    },
+    {
+      "key": "alertId",
+      "value": ""
+    },
+    {
+      "key": "reportId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Auth",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Set authEmail / authPassword first. Super admin default email: superadmin@dmc.gov.lk (password from the backend .env BOOTSTRAP_SUPER_ADMIN_PASSWORD). Access + refresh tokens are read from the X-Access-Token / X-Refresh-Token response headers and saved as collection variables.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{authEmail}}\",\n  \"password\": \"{{authPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const at = pm.response.headers.get('X-Access-Token');",
+                  "if (at) { pm.collectionVariables.set('accessToken', at); }",
+                  "const rt = pm.response.headers.get('X-Refresh-Token');",
+                  "if (rt) { pm.collectionVariables.set('refreshToken', rt); }",
+                  "pm.test('login ok', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "My access policy",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/roles/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "roles",
+                "me"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Refresh token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Refresh-Token",
+                "value": "{{refreshToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Rotates the refresh token. New tokens come back in the response headers and overwrite the saved ones.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const at = pm.response.headers.get('X-Access-Token');",
+                  "if (at) { pm.collectionVariables.set('accessToken', at); }",
+                  "const rt = pm.response.headers.get('X-Refresh-Token');",
+                  "if (rt) { pm.collectionVariables.set('refreshToken', rt); }",
+                  "pm.test('login ok', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Refresh-Token",
+                "value": "{{refreshToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ],
+      "description": "Log in first. The Login request saves the tokens; every other folder uses the saved access token automatically."
+    },
+    {
+      "name": "2. Reference data (areas)",
+      "item": [
+        {
+          "name": "Provinces",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/areas/provinces",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "areas",
+                "provinces"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json().data || [];",
+                  "if (d.length) { pm.collectionVariables.set('provinceId', d[0].id); }",
+                  "pm.test('has provinces', () => pm.expect(d.length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Districts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/areas/districts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "areas",
+                "districts"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json().data || [];",
+                  "if (d.length) { pm.collectionVariables.set('districtId', d[0].id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DS divisions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/areas/ds-divisions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "areas",
+                "ds-divisions"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GN divisions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/areas/gn-divisions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "areas",
+                "gn-divisions"
+              ]
+            }
+          },
+          "response": []
+        }
+      ],
+      "description": "Provinces (9) and districts (25) are seeded at start-up."
+    },
+    {
+      "name": "3. Officials & onboarding",
+      "item": [
+        {
+          "name": "Create Province Admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/officials",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "officials"
+              ]
+            },
+            "description": "Run while logged in as Super Admin (creation chain: Super Admin -> Province Admin). A join link is emailed to the new officer.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Test Province Admin\",\n  \"email\": \"prov.admin+test@dmc.gov.lk\",\n  \"telephone\": \"0712345678\",\n  \"role\": \"PROVINCE_ADMIN\",\n  \"administrativeScope\": \"PROVINCE\",\n  \"department\": \"Disaster Management Centre\",\n  \"officeAddress\": \"Provincial Office\",\n  \"province\": \"Southern Province\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json().data;",
+                  "if (d && d.id) { pm.collectionVariables.set('officerId', d.id); }",
+                  "pm.test('created', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Approver (National)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/officials",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "officials"
+              ]
+            },
+            "description": "reportsToAdminId must be an admin at the matching level. Adjust as needed.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Test Approver\",\n  \"email\": \"approver+test@dmc.gov.lk\",\n  \"telephone\": \"0712345679\",\n  \"role\": \"APPROVER\",\n  \"administrativeScope\": \"NATIONAL\",\n  \"department\": \"Disaster Management Centre\",\n  \"officeAddress\": \"Head Office\",\n  \"reportsToAdminId\": \"{{officerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create Reviewer (National)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/officials",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "officials"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Test Reviewer\",\n  \"email\": \"reviewer+test@dmc.gov.lk\",\n  \"telephone\": \"0712345680\",\n  \"role\": \"REVIEWER\",\n  \"administrativeScope\": \"NATIONAL\",\n  \"department\": \"Disaster Management Centre\",\n  \"officeAddress\": \"Head Office\",\n  \"reportsToAdminId\": \"{{officerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create Creator/Drawer (National)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/officials",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "officials"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Test Creator\",\n  \"email\": \"creator+test@dmc.gov.lk\",\n  \"telephone\": \"0712345681\",\n  \"role\": \"DRAWER\",\n  \"administrativeScope\": \"NATIONAL\",\n  \"department\": \"Disaster Management Centre\",\n  \"officeAddress\": \"Head Office\",\n  \"reportsToAdminId\": \"{{officerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create Field Officer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/officials",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "officials"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Test Field Officer\",\n  \"email\": \"field+test@dmc.gov.lk\",\n  \"telephone\": \"0712345682\",\n  \"role\": \"FIELD_OFFICER\",\n  \"administrativeScope\": \"DISTRICT\",\n  \"department\": \"Disaster Management Centre\",\n  \"officeAddress\": \"District Office\",\n  \"province\": \"Southern Province\",\n  \"district\": \"Galle\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "List officials",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/officials?page=1&pageSize=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "officials"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "20"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Resend invitation",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/officials/{{officerId}}/invitation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "officials",
+                "{{officerId}}",
+                "invitation"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Preview invitation (public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/invitations/PASTE_TOKEN_HERE",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "invitations",
+                "PASTE_TOKEN_HERE"
+              ]
+            },
+            "description": "Public. Replace PASTE_TOKEN_HERE with the token from the emailed join link.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Accept invitation (public)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/invitations/PASTE_TOKEN_HERE",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "invitations",
+                "PASTE_TOKEN_HERE"
+              ]
+            },
+            "description": "Public. Sets the officer's own password. Token comes from the emailed join link.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Test Approver\",\n  \"telephone\": \"0712345679\",\n  \"password\": \"Passw0rd!23\",\n  \"confirmPassword\": \"Passw0rd!23\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ],
+      "description": "Logged in as Super Admin (or a higher-ranked admin). Each new officer is PENDING until they accept the join link."
+    },
+    {
+      "name": "4. Approval pool",
+      "item": [
+        {
+          "name": "View my pool",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/approval-pool",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "approval-pool"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Unassigned steps",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/approval-pool/unassigned",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "approval-pool",
+                "unassigned"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Set my availability - Away",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/approval-pool/me/availability",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "approval-pool",
+                "me",
+                "availability"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"available\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Set my availability - Available",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/approval-pool/me/availability",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "approval-pool",
+                "me",
+                "availability"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"available\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Availability log",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/approval-pool/availability-log/{{officerId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "approval-pool",
+                "availability-log",
+                "{{officerId}}"
+              ]
+            }
+          },
+          "response": []
+        }
+      ],
+      "description": "Pool view: Super Admin / Admin / Province Admin / District Admin. Availability toggle: Approver / Reviewer / Drawer / admins."
+    },
+    {
+      "name": "5. Alerts & workflow",
+      "item": [
+        {
+          "name": "Impact preview",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/alerts/impact/preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alerts",
+                "impact",
+                "preview"
+              ]
+            },
+            "description": "Super Admin / Admin / Province/District Admin / Approver / Reviewer / Drawer.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"boundary\": [\n    {\n      \"lat\": 6.03,\n      \"lng\": 80.21\n    },\n    {\n      \"lat\": 6.08,\n      \"lng\": 80.25\n    },\n    {\n      \"lat\": 6.02,\n      \"lng\": 80.3\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create alert (Drawer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/alerts?status=DRAFT",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alerts"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "DRAFT"
+                }
+              ]
+            },
+            "description": "Log in as the Creator/Drawer first. status=DRAFT or PENDING.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Galle coastal flood\",\n  \"type\": \"FLOOD\",\n  \"severity\": \"LEVEL_4\",\n  \"description\": \"Rising water along the Galle coast.\",\n  \"areaScope\": \"DISTRICT\",\n  \"areaName\": \"Galle\",\n  \"boundary\": [\n    {\n      \"lat\": 6.03,\n      \"lng\": 80.21\n    },\n    {\n      \"lat\": 6.08,\n      \"lng\": 80.25\n    },\n    {\n      \"lat\": 6.02,\n      \"lng\": 80.3\n    }\n  ],\n  \"estimatedPopulation\": 1200,\n  \"islandWide\": false,\n  \"immediateRequested\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json().data;",
+                  "if (d && d.id) { pm.collectionVariables.set('alertId', d.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Submit alert (Drawer)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/alerts/{{alertId}}/submit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alerts",
+                "{{alertId}}",
+                "submit"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Workflow view",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/alerts/{{alertId}}/workflow",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alerts",
+                "{{alertId}}",
+                "workflow"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Approve step",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/alerts/{{alertId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alerts",
+                "{{alertId}}",
+                "approve"
+              ]
+            },
+            "description": "Log in as the current step's Reviewer/Approver/Admin. Check allowedActions in the workflow view.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Looks correct\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Request revision",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/alerts/{{alertId}}/revision",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alerts",
+                "{{alertId}}",
+                "revision"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Fix the polygon\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reject",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/alerts/{{alertId}}/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alerts",
+                "{{alertId}}",
+                "reject"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Out of scope\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Acknowledge",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/alerts/{{alertId}}/acknowledge",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alerts",
+                "{{alertId}}",
+                "acknowledge"
+              ]
+            },
+            "description": "Division Admin / Admin / Approver on an immediate or informed alert."
+          },
+          "response": []
+        },
+        {
+          "name": "Set immediate (National Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/alerts/{{alertId}}/immediate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alerts",
+                "{{alertId}}",
+                "immediate"
+              ]
+            },
+            "description": "Only the National Admin (ADMIN).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"immediate\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Assign step (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/alerts/{{alertId}}/steps/1/assignee",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alerts",
+                "{{alertId}}",
+                "steps",
+                "1",
+                "assignee"
+              ]
+            },
+            "description": "Admin assigns a pooled step to a specific officer. stepOrder in the path (1 here).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{officerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Impact (saved alert)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/alerts/{{alertId}}/impact",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alerts",
+                "{{alertId}}",
+                "impact"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "All alerts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/alerts/all?page=1&pageSize=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alerts",
+                "all"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "20"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Alert details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/alerts/{{alertId}}/details",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alerts",
+                "{{alertId}}",
+                "details"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Document info",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/alerts/{{alertId}}/document",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alerts",
+                "{{alertId}}",
+                "document"
+              ]
+            }
+          },
+          "response": []
+        }
+      ],
+      "description": "The approval chain needs different people for creation and approval. Log in as the matching role for each action; the workflow view's allowedActions tells you what you can do."
+    },
+    {
+      "name": "6. Field reports",
+      "item": [
+        {
+          "name": "Submit report (Field Officer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/field-reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "field-reports"
+              ]
+            },
+            "description": "Log in as a Field Officer.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Road washed out\",\n  \"description\": \"Main road flooded near the bridge.\",\n  \"type\": \"FLOOD\",\n  \"location\": {\n    \"latitude\": 6.05,\n    \"longitude\": 80.22\n  },\n  \"observationPoints\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json().data;",
+                  "if (d && d.id) { pm.collectionVariables.set('reportId', d.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List field reports",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/field-reports?page=1&pageSize=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "field-reports"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "20"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Approve report (National Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/field-reports/{{reportId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "field-reports",
+                "{{reportId}}",
+                "approve"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Confirmed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reject report (National Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/field-reports/{{reportId}}/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "field-reports",
+                "{{reportId}}",
+                "reject"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Duplicate\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ],
+      "description": "Field Officer submits; National Admin (ADMIN) approves or rejects; Creator/Drawer can view approved reports."
+    },
+    {
+      "name": "7. Third parties",
+      "item": [
+        {
+          "name": "List third parties",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/third-parties",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "third-parties"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create third party",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/third-parties",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "third-parties"
+              ]
+            },
+            "description": "type is one of POLICE, FIRE_SERVICE, HOSPITAL, AMBULANCE, MILITARY, RELIEF_SERVICE, OTHER. Run the Areas > Districts request first so districtId is set.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Galle Police Station\",\n  \"type\": \"POLICE\",\n  \"contactPerson\": \"OIC\",\n  \"phone\": \"0912222222\",\n  \"secondaryPhone\": \"\",\n  \"email\": \"galle.police@example.lk\",\n  \"address\": \"Galle Fort\",\n  \"latitude\": 6.0269,\n  \"longitude\": 80.217,\n  \"districtId\": \"{{districtId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ],
+      "description": "Response partners (police, fire, hospitals). They receive counts and officer contacts only, never personal data."
+    },
+    {
+      "name": "8. Dashboard",
+      "item": [
+        {
+          "name": "Summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "summary"
+              ]
+            }
+          },
+          "response": []
+        }
+      ],
+      "description": "Role- and area-aware counts for the signed-in officer."
+    }
+  ]
+}

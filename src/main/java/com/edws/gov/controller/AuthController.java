@@ -108,4 +108,11 @@ public class AuthController {
         authService.acceptInvitation(token, request);
         return ResponseEntity.ok(ApiResponse.message("You have joined, please sign in"));
     }
+
+    @PostMapping(SecurityRoutes.Auth.LOGOUT)
+    public ResponseEntity<ApiResponse<Void>> logout(
+            @RequestHeader(value = AuthHeaders.REFRESH_TOKEN, required = false) String refreshToken) {
+        authService.logout(refreshToken);
+        return ResponseEntity.ok(ApiResponse.message("Signed out"));
+    }
 }

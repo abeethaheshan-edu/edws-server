@@ -46,8 +46,38 @@ public class JwtService {
         return generate(user, TokenType.ACCESS, properties.expirationMs());
     }
 
-    public String generateRefreshToken(User user) {
-        return generate(user, TokenType.REFRESH, properties.refreshExpirationMs());
+    public IssuedToken generateRefreshToken(User user) {
+        String tokenId = UUID.randomUUID().toString();
+        Instant now = Instant.now();
+        Instant expiresAt = now.plusMillis(properties.refreshExpirationMs());
+        String token = Jwts.builder()
+                .id(tokenId)
+                .issuer(properties.issuer())
+                .subject(user.getId())
+                .claim("tokenType", TokenType.REFRESH.name())
+                .claim("role", user.getRole() == null ? null : user.getRole().name())
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(expiresAt))
+                .signWith(signingKey, Jwts.SIG.HS256)
+                .compact();
+        return new IssuedToken(token, tokenId, expiresAt);
+    }
+
+    public String extractTokenId(String token, TokenType expectedType) {
+        Claims claims = parse(token);
+        String actualType = claims.get("tokenType", String.class);
+        if (!expectedType.name().equals(actualType)) {
+            throw new ApiException(ErrorCode.TOKEN_TYPE_MISMATCH,
+                    "Expected a " + expectedType.name().toLowerCase() + " token");
+        }
+        String tokenId = claims.getId();
+        if (tokenId == null || tokenId.isBlank()) {
+            throw new ApiException(ErrorCode.TOKEN_INVALID);
+        }
+        return tokenId;
+    }
+
+    public record IssuedToken(String token, String tokenId, Instant expiresAt) {
     }
 
     public long accessTokenTtlSeconds() {

@@ -2,6 +2,10 @@ package com.edws.gov.enums;
 
 public enum AlertAction {
     SUBMITTED,
+    ASSIGNED,
+    REASSIGNED,
+    UNASSIGNED,
+    IMMEDIATE_CHANGED,
     RESUBMITTED,
     REVIEWED,
     APPROVED,

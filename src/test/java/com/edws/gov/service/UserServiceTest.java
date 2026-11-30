@@ -84,6 +84,8 @@ class UserServiceTest {
     @Mock private ProvinceRepository provinceRepo;
     @Mock private DistrictRepository districtRepo;
     @Mock private AddressRepository addressRepo;
+    @Mock private com.edws.gov.notification.NotificationService notificationService;
+    @Mock private HouseholdRemoval householdRemoval;
 
     private UserService userService;
 
@@ -98,7 +100,8 @@ class UserServiceTest {
     @BeforeEach
     void setUp() {
         userService = new UserService(userRepository, gnDivisionRepository, passwordEncoder,
-                session, access, provinceRepo, districtRepo, addressRepo);
+                session, access, provinceRepo, districtRepo, addressRepo,
+                notificationService, householdRemoval);
 
         province = new Province();
         province.setId(PROVINCE_ID);

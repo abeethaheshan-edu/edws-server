@@ -17,10 +17,12 @@ public class EmailSender implements NotificationSender {
 
     private final JavaMailSender mailSender;
     private final String from;
+    private final String redirectTo;
 
     public EmailSender(JavaMailSender mailSender, NotificationProperties properties) {
         this.mailSender = mailSender;
         this.from = properties.email().from();
+        this.redirectTo = properties.email().redirectTo();
     }
 
     @Override
@@ -30,7 +32,14 @@ public class EmailSender implements NotificationSender {
 
     @Override
     public void send(NotificationRequest request, String body) {
-        String to = request.getRecipient().getEmail();
+        String intended = request.getRecipient().getEmail();
+        boolean redirecting = redirectTo != null && !redirectTo.isBlank();
+        String to = redirecting ? redirectTo : intended;
+
+        String subject = request.getSubject() == null ? "" : request.getSubject();
+        if (redirecting) {
+            subject = "[DEV -> " + intended + "] " + subject;
+        }
 
         try {
             MimeMessage message = mailSender.createMimeMessage();
@@ -38,11 +47,15 @@ public class EmailSender implements NotificationSender {
                     new MimeMessageHelper(message, false, StandardCharsets.UTF_8.name());
             helper.setFrom(from);
             helper.setTo(to);
-            helper.setSubject(request.getSubject() == null ? "" : request.getSubject());
+            helper.setSubject(subject);
             helper.setText(body, true);
 
             mailSender.send(message);
-            log.info("Email '{}' sent to {}", request.getTemplate(), to);
+            if (redirecting) {
+                log.info("Email '{}' for {} redirected to {}", request.getTemplate(), intended, to);
+            } else {
+                log.info("Email '{}' sent to {}", request.getTemplate(), to);
+            }
         } catch (Exception ex) {
             throw new IllegalStateException("Failed to send email to " + to, ex);
         }

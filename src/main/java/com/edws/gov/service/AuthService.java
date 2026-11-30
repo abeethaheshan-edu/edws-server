@@ -23,7 +23,9 @@ import com.edws.gov.notification.NotificationRecipient;
 import com.edws.gov.notification.NotificationRequest;
 import com.edws.gov.notification.NotificationService;
 import com.edws.gov.repo.InvitationTokenRepository;
+import com.edws.gov.entity.RefreshToken;
 import com.edws.gov.repo.PasswordResetTokenRepository;
+import com.edws.gov.repo.RefreshTokenRepository;
 import com.edws.gov.repo.TeamSlotRepository;
 import com.edws.gov.repo.UserRepository;
 import com.edws.gov.security.AuthHeaders;
@@ -63,6 +65,7 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final PasswordResetTokenRepository resetTokenRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final NotificationService notificationService;
@@ -75,6 +78,7 @@ public class AuthService {
 
     public AuthService(UserRepository userRepository,
                        PasswordResetTokenRepository resetTokenRepository,
+                       RefreshTokenRepository refreshTokenRepository,
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
                        NotificationService notificationService,
@@ -84,6 +88,7 @@ public class AuthService {
                        TeamSlotRepository teamSlotRepository) {
         this.userRepository = userRepository;
         this.resetTokenRepository = resetTokenRepository;
+        this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.notificationService = notificationService;
@@ -140,7 +145,22 @@ public class AuthService {
                     "Refresh token must be sent in the " + AuthHeaders.REFRESH_TOKEN + " header");
         }
 
+        String tokenId = jwtService.extractTokenId(refreshToken.trim(), TokenType.REFRESH);
         String userId = jwtService.extractUserId(refreshToken.trim(), TokenType.REFRESH);
+
+        RefreshToken stored = refreshTokenRepository.findByTokenId(tokenId).orElse(null);
+        if (stored == null || !stored.getUserId().equals(userId)) {
+            throw new ApiException(ErrorCode.TOKEN_INVALID);
+        }
+        if (stored.isUsed()) {
+            log.warn("Refresh token for user {} was replayed; revoking every refresh token", userId);
+            refreshTokenRepository.deleteByUserId(userId);
+            throw new ApiException(ErrorCode.TOKEN_INVALID);
+        }
+        if (stored.isExpired()) {
+            refreshTokenRepository.delete(stored);
+            throw new ApiException(ErrorCode.TOKEN_EXPIRED);
+        }
 
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ApiException(ErrorCode.TOKEN_INVALID));
@@ -149,6 +169,8 @@ public class AuthService {
             throw new ApiException(ErrorCode.ACCOUNT_NOT_ACTIVE);
         }
 
+        stored.setUsedAt(Instant.now());
+        refreshTokenRepository.save(stored);
         return issueTokens(user);
     }
 
@@ -275,6 +297,7 @@ public class AuthService {
 
     public void revokeInvitations(String userId) {
         invitationRepository.deleteByUserId(userId);
+        refreshTokenRepository.deleteByUserId(userId);
     }
 
     public InvitationPreviewResponse previewInvitation(String rawToken) {
@@ -436,13 +459,32 @@ public class AuthService {
     }
 
     private AuthResult issueTokens(User user) {
+        JwtService.IssuedToken refreshToken = jwtService.generateRefreshToken(user);
+        refreshTokenRepository.save(RefreshToken.builder()
+                .userId(user.getId())
+                .tokenId(refreshToken.tokenId())
+                .expiresAt(refreshToken.expiresAt())
+                .createdAt(Instant.now())
+                .build());
         return new AuthResult(
                 user.toAuthenticatedResponse(),
                 jwtService.generateAccessToken(user),
-                jwtService.generateRefreshToken(user),
+                refreshToken.token(),
                 jwtService.accessTokenTtlSeconds(),
                 jwtService.refreshTokenTtlSeconds()
         );
+    }
+
+    public void logout(String refreshToken) {
+        if (refreshToken == null || refreshToken.isBlank()) {
+            return;
+        }
+        try {
+            String tokenId = jwtService.extractTokenId(refreshToken.trim(), TokenType.REFRESH);
+            refreshTokenRepository.findByTokenId(tokenId).ifPresent(refreshTokenRepository::delete);
+        } catch (ApiException ignored) {
+            log.debug("Logout called with a token that could not be parsed");
+        }
     }
 
     private void assertConfirmationMatches(String newPassword, String confirmPassword) {

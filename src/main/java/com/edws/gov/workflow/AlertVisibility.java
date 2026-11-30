@@ -5,6 +5,7 @@ import com.edws.gov.entity.User;
 import com.edws.gov.enums.AdministrativeScope;
 import com.edws.gov.enums.AlertStatus;
 import com.edws.gov.enums.Role;
+import com.edws.gov.enums.StepStatus;
 import org.springframework.data.mongodb.core.query.Criteria;
 
 import java.util.List;
@@ -37,7 +38,8 @@ public final class AlertVisibility {
                             Criteria.where("originProvinceId").is(provinceId)),
                     releasedAndAffecting("affectedProvinceIds", provinceId),
                     Criteria.where("chain").elemMatch(
-                            Criteria.where("level").is(AdministrativeScope.PROVINCE).and("provinceId").is(provinceId))));
+                            Criteria.where("level").is(AdministrativeScope.PROVINCE).and("provinceId").is(provinceId)
+                                    .and("status").ne(StepStatus.WAITING))));
         }
         if (level == AdministrativeScope.DISTRICT && districtId != null) {
             return Optional.of(new Criteria().orOperator(
@@ -46,7 +48,8 @@ public final class AlertVisibility {
                             Criteria.where("originDistrictId").is(districtId)),
                     releasedAndAffecting("affectedDistrictIds", districtId),
                     Criteria.where("chain").elemMatch(
-                            Criteria.where("level").is(AdministrativeScope.DISTRICT).and("districtId").is(districtId))));
+                            Criteria.where("level").is(AdministrativeScope.DISTRICT).and("districtId").is(districtId)
+                                    .and("status").ne(StepStatus.WAITING))));
         }
         return Optional.of(releasedAndAffecting("affectedDistrictIds", districtId));
     }
@@ -65,7 +68,8 @@ public final class AlertVisibility {
                     && provinceId.equals(alert.getOriginProvinceId());
             boolean affected = released && (alert.isIslandWide() || contains(alert.getAffectedProvinceIds(), provinceId));
             boolean inChain = alert.getChain() != null && alert.getChain().stream().anyMatch(step ->
-                    step.getLevel() == AdministrativeScope.PROVINCE && provinceId.equals(step.getProvinceId()));
+                    step.getLevel() == AdministrativeScope.PROVINCE && provinceId.equals(step.getProvinceId())
+                            && step.getStatus() != StepStatus.WAITING);
             return ownTeam || affected || inChain;
         }
         if (level == AdministrativeScope.DISTRICT && districtId != null) {
@@ -73,7 +77,8 @@ public final class AlertVisibility {
                     && districtId.equals(alert.getOriginDistrictId());
             boolean affected = released && (alert.isIslandWide() || contains(alert.getAffectedDistrictIds(), districtId));
             boolean inChain = alert.getChain() != null && alert.getChain().stream().anyMatch(step ->
-                    step.getLevel() == AdministrativeScope.DISTRICT && districtId.equals(step.getDistrictId()));
+                    step.getLevel() == AdministrativeScope.DISTRICT && districtId.equals(step.getDistrictId())
+                            && step.getStatus() != StepStatus.WAITING);
             return ownTeam || affected || inChain;
         }
         return released && (alert.isIslandWide() || contains(alert.getAffectedDistrictIds(), districtId));

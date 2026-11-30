@@ -6,6 +6,7 @@ import com.edws.gov.dto.user.OfficialRequestDTO;
 import com.edws.gov.dto.user.OfficialTeamRequestDTO;
 import com.edws.gov.dto.user.TeamSlotAssignRequest;
 import com.edws.gov.dto.user.TeamSlotDTO;
+import com.edws.gov.dto.user.UpdateCitizenRequest;
 import com.edws.gov.dto.user.CitizenRequestDTO;
 import com.edws.gov.dto.user.UserResponseDTO;
 import com.edws.gov.security.SecurityRoutes;
@@ -18,6 +19,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -150,5 +152,21 @@ public class UserController {
         return ResponseEntity
                 .created(URI.create(SecurityRoutes.Users.BASE + "/citizens/" + created.id()))
                 .body(ApiResponse.of(created));
+    }
+
+    @GnOfficerOnly
+    @PatchMapping(SecurityRoutes.Users.CITIZEN_BY_ID)
+    public ResponseEntity<ApiResponse<UserResponseDTO>> updateCitizen(
+            @PathVariable String citizenId,
+            @Valid @RequestBody UpdateCitizenRequest request) {
+        return ResponseEntity.ok(ApiResponse.of("Citizen updated successfully",
+                userService.updateCitizen(citizenId, request)));
+    }
+
+    @GnOfficerOnly
+    @DeleteMapping(SecurityRoutes.Users.CITIZEN_BY_ID)
+    public ResponseEntity<ApiResponse<Void>> removeCitizen(@PathVariable String citizenId) {
+        userService.removeCitizen(citizenId);
+        return ResponseEntity.ok(ApiResponse.message("Citizen removed from the register"));
     }
 }

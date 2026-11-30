@@ -1,0 +1,1 @@
+[(${content.areaName})]: households [(${content.households})], people [(${content.people})]

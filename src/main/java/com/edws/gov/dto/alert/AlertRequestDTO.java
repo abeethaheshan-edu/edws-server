@@ -51,6 +51,8 @@ public record AlertRequestDTO(
 
         Boolean islandWide,
 
+        Boolean immediateRequested,
+
         List<String> affectedDistrictIds
 ) {
 }

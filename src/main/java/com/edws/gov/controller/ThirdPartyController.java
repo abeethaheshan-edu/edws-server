@@ -33,7 +33,7 @@ public class ThirdPartyController {
     }
 
     @HasRole({Role.SUPER_ADMIN, Role.ADMIN, Role.PROVINCE_ADMIN, Role.DISTRICT_ADMIN, Role.DIVISION_ADMIN,
-            Role.REVIEWER, Role.DRAWER, Role.GN_OFFICER, Role.FIELD_OFFICER})
+            Role.APPROVER, Role.REVIEWER, Role.DRAWER, Role.GN_OFFICER, Role.FIELD_OFFICER})
     @GetMapping
     public ResponseEntity<ApiResponse<List<ThirdPartyDTO>>> find(
             @RequestParam(required = false) String districtId,

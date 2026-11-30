@@ -27,6 +27,7 @@ public final class SecurityRoutes {
         public static final String FORGOT_PASSWORD = "/password/forgot";
         public static final String RESET_PASSWORD = "/password/reset/{token}";
         public static final String UPDATE_PASSWORD = "/password/update";
+        public static final String LOGOUT = "/logout";
         public static final String INVITATION = "/invitations/{token}";
         public static final String INVITATION_ACCEPT = "/invitations/{token}/accept";
 
@@ -38,6 +39,7 @@ public final class SecurityRoutes {
         public static final String ABS_FORGOT_PASSWORD = BASE + FORGOT_PASSWORD;
         public static final String ABS_RESET_PASSWORD = BASE + "/password/reset/**";
         public static final String ABS_UPDATE_PASSWORD = BASE + UPDATE_PASSWORD;
+        public static final String ABS_LOGOUT = BASE + LOGOUT;
         public static final String ABS_INVITATIONS = BASE + "/invitations/**";
     }
 
@@ -83,6 +85,14 @@ public final class SecurityRoutes {
         public static final String ACKNOWLEDGEMENTS = "/{alertId}/acknowledgements";
         public static final String HEAD_OFFICE_REVISION = "/{alertId}/head-office-revision";
         public static final String IMPACT = "/{alertId}/impact";
+        public static final String STEP_ASSIGNEE = "/{alertId}/steps/{stepOrder}/assignee";
+        public static final String IMMEDIATE = "/{alertId}/immediate";
+        public static final String DELIVERIES = "/{alertId}/deliveries";
+        public static final String DELIVERIES_RETRY = "/{alertId}/deliveries/retry";
+        public static final String DOCUMENT = "/{alertId}/document";
+        public static final String DOCUMENT_PAGE = "/{alertId}/document/pages/{pageNumber}";
+        public static final String DOCUMENT_PDF = "/{alertId}/document/pdf";
+        public static final String DOCUMENT_MAP_SNAPSHOT = "/{alertId}/document/map-snapshot";
         public static final String IMPACT_PREVIEW = "/impact/preview";
 
         public static final String ABS_ALL = BASE + "/**";
@@ -115,6 +125,61 @@ public final class SecurityRoutes {
         public static final String ABS_ALL = BASE + "/**";
     }
 
+    public static final class ApprovalPool {
+
+        private ApprovalPool() {
+        }
+
+        public static final String BASE = "/approval-pool";
+        public static final String UNASSIGNED = "/unassigned";
+        public static final String AVAILABILITY_LOG = "/availability-log/{userId}";
+        public static final String MY_AVAILABILITY = "/me/availability";
+
+        public static final String ABS_ALL = BASE + "/**";
+    }
+
+    public static final class Mobile {
+
+        private Mobile() {
+        }
+
+        public static final String BASE = "/mobile";
+        public static final String DEVICES = "/devices";
+        public static final String ALERTS = "/alerts";
+        public static final String ALERT_BY_ID = "/alerts/{alertId}";
+        public static final String ALERT_DOCUMENT_PAGE = "/alerts/{alertId}/document/pages/{pageNumber}";
+        public static final String ALERT_DOCUMENT_PDF = "/alerts/{alertId}/document/pdf";
+        public static final String ME = "/me";
+
+        public static final String ABS_ALL = BASE + "/**";
+    }
+
+    public static final class Dashboard {
+
+        private Dashboard() {
+        }
+
+        public static final String BASE = "/dashboard";
+        public static final String SUMMARY = "/summary";
+
+        public static final String ABS_ALL = BASE + "/**";
+    }
+
+    public static final class FieldReports {
+
+        private FieldReports() {
+        }
+
+        public static final String BASE = "/field-reports";
+        public static final String BY_ID = "/{reportId}";
+        public static final String IMAGES = "/{reportId}/images";
+        public static final String IMAGE = "/{reportId}/images/{fileName}";
+        public static final String APPROVE = "/{reportId}/approve";
+        public static final String REJECT = "/{reportId}/reject";
+
+        public static final String ABS_ALL = BASE + "/**";
+    }
+
     public static final class Infra {
         private Infra() {
         }
@@ -130,6 +195,7 @@ public final class SecurityRoutes {
     public static final String[] PUBLIC_ROUTES = {
             Auth.ABS_LOGIN,
             Auth.ABS_REFRESH,
+            Auth.ABS_LOGOUT,
             Auth.ABS_FORGOT_PASSWORD,
             Auth.ABS_RESET_PASSWORD,
             Auth.ABS_INVITATIONS,
@@ -148,6 +214,10 @@ public final class SecurityRoutes {
             Alerts.ABS_ALL,
             Areas.ABS_ALL,
             ThirdParties.ABS_ALL,
+            ApprovalPool.ABS_ALL,
+            Mobile.ABS_ALL,
+            FieldReports.ABS_ALL,
+            Dashboard.ABS_ALL,
             Infra.ACTUATOR_ALL
     };
 

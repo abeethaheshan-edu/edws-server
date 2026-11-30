@@ -36,9 +36,9 @@ class AlertVisibilityTest {
     @Test
     @DisplayName("a released national alert reaches the admins of the affected district and province only")
     void releasedNationalAlertReachesAffectedAreas() {
-        DisasterAlert alert = submittedNationalAlert();
-        AlertWorkflow.approve(alert, nationalReviewer(), null);
-        AlertWorkflow.approve(alert, nationalAdmin(), null);
+        DisasterAlert alert = submittedImmediateNationalAlert();
+        approveAs(alert, nationalReviewer());
+        approveAs(alert, nationalApprover());
 
         assertTrue(AlertVisibility.canSee(provinceAdmin(), alert));
         assertTrue(AlertVisibility.canSee(districtAdmin(), alert));
@@ -48,10 +48,15 @@ class AlertVisibilityTest {
     }
 
     @Test
-    @DisplayName("a district admin sees a province alert that is waiting for their approval")
+    @DisplayName("a district sees a province alert only once it is waiting for the district's approval")
     void approverSeesAlertInTheirChain() {
         DisasterAlert alert = submittedProvinceAlert();
+        assertFalse(AlertVisibility.canSee(districtApprover(), alert));
 
+        approveAs(alert, provinceReviewer());
+        approveAs(alert, provinceApprover());
+
+        assertTrue(AlertVisibility.canSee(districtApprover(), alert));
         assertTrue(AlertVisibility.canSee(districtAdmin(), alert));
         assertFalse(AlertVisibility.canSee(officer("colombo-admin", Role.DISTRICT_ADMIN, null, WESTERN, COLOMBO), alert));
     }
@@ -61,11 +66,12 @@ class AlertVisibilityTest {
     void islandWideReachesEveryone() {
         DisasterAlert alert = draftBy(nationalDrawer(), java.util.List.of());
         alert.setIslandWide(true);
-        AlertWorkflow.submit(alert, AlertWorkflow.buildChain(AdministrativeScope.NATIONAL, true, null, java.util.List.of()));
+        AlertWorkflow.submit(alert, AlertWorkflow.buildChain(AdministrativeScope.NATIONAL, true, false, null, java.util.List.of()));
+        assignPool(alert);
         User galleAdmin = officer("galle-admin", Role.DISTRICT_ADMIN, null, SOUTHERN, GALLE);
 
         assertFalse(AlertVisibility.canSee(galleAdmin, alert));
-        AlertWorkflow.approve(alert, nationalAdmin(), null);
+        approveAs(alert, nationalApprover());
         assertTrue(AlertVisibility.canSee(galleAdmin, alert));
     }
 

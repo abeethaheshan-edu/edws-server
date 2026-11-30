@@ -77,6 +77,10 @@ public class DisasterAlert {
 
     private boolean islandWide;
 
+    private boolean immediate;
+
+    private boolean immediateRequested;
+
     private String originProvinceId;
 
     private String originDistrictId;

@@ -74,6 +74,18 @@ public final class WorkflowFixtures {
         return officer("national-reviewer", Role.REVIEWER, AdministrativeScope.NATIONAL, null, null);
     }
 
+    public static User nationalApprover() {
+        return officer("national-approver", Role.APPROVER, AdministrativeScope.NATIONAL, null, null);
+    }
+
+    public static User provinceApprover() {
+        return officer("province-approver", Role.APPROVER, AdministrativeScope.PROVINCE, WESTERN, null);
+    }
+
+    public static User districtApprover() {
+        return officer("district-approver", Role.APPROVER, AdministrativeScope.DISTRICT, WESTERN, KALUTARA);
+    }
+
     public static User nationalAdmin() {
         return officer("national-admin", Role.ADMIN, null, null, null);
     }
@@ -120,27 +132,62 @@ public final class WorkflowFixtures {
     }
 
     public static DisasterAlert submittedNationalAlert() {
+        return submittedNationalAlert(false);
+    }
+
+    public static DisasterAlert submittedImmediateNationalAlert() {
+        return submittedNationalAlert(true);
+    }
+
+    private static DisasterAlert submittedNationalAlert(boolean immediate) {
         DisasterAlert alert = draftBy(nationalDrawer(), List.of(KALUTARA));
+        alert.setImmediate(immediate);
         AlertWorkflow.submit(alert, AlertWorkflow.buildChain(
-                AdministrativeScope.NATIONAL, false, null, List.of(KALUTARA_DISTRICT)));
+                AdministrativeScope.NATIONAL, false, immediate, null, List.of(KALUTARA_DISTRICT)));
+        assignPool(alert);
         return alert;
     }
 
     public static DisasterAlert submittedProvinceAlert() {
         DisasterAlert alert = draftBy(provinceDrawer(), List.of(KALUTARA));
-        AlertWorkflow.submit(alert, AlertWorkflow.buildChain(AdministrativeScope.PROVINCE, false,
+        AlertWorkflow.submit(alert, AlertWorkflow.buildChain(AdministrativeScope.PROVINCE, false, false,
                 new RelatedDistrict(null, null, WESTERN, "Western"), List.of(KALUTARA_DISTRICT)));
+        assignPool(alert);
         return alert;
     }
 
     public static DisasterAlert submittedDistrictAlert() {
         DisasterAlert alert = draftBy(districtDrawer(), List.of(KALUTARA));
-        AlertWorkflow.submit(alert, AlertWorkflow.buildChain(AdministrativeScope.DISTRICT, false,
+        AlertWorkflow.submit(alert, AlertWorkflow.buildChain(AdministrativeScope.DISTRICT, false, false,
                 KALUTARA_DISTRICT, List.of(KALUTARA_DISTRICT)));
+        assignPool(alert);
         return alert;
+    }
+
+    public static void approveAs(DisasterAlert alert, User officer) {
+        AlertWorkflow.approve(alert, officer, null);
+        assignPool(alert);
+    }
+
+    public static void assignPool(DisasterAlert alert) {
+        List<User> pool = List.of(nationalReviewer(), nationalApprover(), provinceReviewer(), provinceApprover(),
+                districtReviewer(), districtApprover());
+        for (ApprovalStep step : AlertWorkflow.activeSteps(alert)) {
+            if (step.isUnassigned()) {
+                pool.stream().filter(step::isInPoolOf).findFirst()
+                        .ifPresent(member -> AlertWorkflow.assign(alert, step, com.edws.gov.entity.StepPerson.of(member)));
+            }
+        }
     }
 
     public static List<String> rolesOf(List<ApprovalStep> chain) {
         return chain.stream().map(step -> step.getRole() + "@" + step.getLevel()).toList();
+    }
+
+    public static ApprovalStep activeStepAt(DisasterAlert alert, AdministrativeScope level) {
+        return AlertWorkflow.activeSteps(alert).stream()
+                .filter(step -> step.getLevel() == level)
+                .findFirst()
+                .orElse(null);
     }
 }

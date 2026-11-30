@@ -258,7 +258,7 @@ class OfficialServiceTest {
     }
 
     @Test
-    @DisplayName("creating a province admin creates the default reviewer and drawer slots")
+    @DisplayName("creating a province admin creates the default approver, reviewer and drawer slots")
     void provinceAdminGetsDefaultSlots() {
         signInAs(Role.SUPER_ADMIN, null);
         when(teamSlotRepository.findByLevelAndProvinceIdAndDistrictId(AdministrativeScope.PROVINCE, PROVINCE_ID, null))
@@ -268,8 +268,8 @@ class OfficialServiceTest {
 
         org.mockito.ArgumentCaptor<com.edws.gov.entity.TeamSlot> slots =
                 org.mockito.ArgumentCaptor.forClass(com.edws.gov.entity.TeamSlot.class);
-        verify(teamSlotRepository, org.mockito.Mockito.times(2)).save(slots.capture());
-        assertEquals(java.util.Set.of(Role.REVIEWER, Role.DRAWER),
+        verify(teamSlotRepository, org.mockito.Mockito.times(3)).save(slots.capture());
+        assertEquals(java.util.Set.of(Role.APPROVER, Role.REVIEWER, Role.DRAWER),
                 slots.getAllValues().stream().map(com.edws.gov.entity.TeamSlot::getRole)
                         .collect(java.util.stream.Collectors.toSet()));
         slots.getAllValues().forEach(slot -> {

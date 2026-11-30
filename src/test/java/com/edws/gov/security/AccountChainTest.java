@@ -31,10 +31,12 @@ class AccountChainTest {
     void creationMatrix() {
         Map<Role, Set<String>> expected = new EnumMap<>(Role.class);
         expected.put(Role.SUPER_ADMIN, Set.of("ADMIN", "FIELD_OFFICER", "PROVINCE_ADMIN",
-                "REVIEWER@NATIONAL", "DRAWER@NATIONAL"));
-        expected.put(Role.ADMIN, Set.of("REVIEWER@NATIONAL", "DRAWER@NATIONAL"));
-        expected.put(Role.PROVINCE_ADMIN, Set.of("DISTRICT_ADMIN", "REVIEWER@PROVINCE", "DRAWER@PROVINCE"));
-        expected.put(Role.DISTRICT_ADMIN, Set.of("DIVISION_ADMIN", "REVIEWER@DISTRICT", "DRAWER@DISTRICT"));
+                "APPROVER@NATIONAL", "REVIEWER@NATIONAL", "DRAWER@NATIONAL"));
+        expected.put(Role.ADMIN, Set.of("APPROVER@NATIONAL", "REVIEWER@NATIONAL", "DRAWER@NATIONAL"));
+        expected.put(Role.PROVINCE_ADMIN, Set.of("DISTRICT_ADMIN",
+                "APPROVER@PROVINCE", "REVIEWER@PROVINCE", "DRAWER@PROVINCE"));
+        expected.put(Role.DISTRICT_ADMIN, Set.of("DIVISION_ADMIN",
+                "APPROVER@DISTRICT", "REVIEWER@DISTRICT", "DRAWER@DISTRICT"));
         expected.put(Role.DIVISION_ADMIN, Set.of("GN_OFFICER"));
 
         for (Role callerRole : Role.values()) {

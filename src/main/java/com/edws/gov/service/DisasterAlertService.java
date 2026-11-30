@@ -12,6 +12,7 @@ import com.edws.gov.entity.District;
 import com.edws.gov.entity.User;
 import com.edws.gov.enums.AdministrativeScope;
 import com.edws.gov.enums.AlertStatus;
+import com.edws.gov.enums.AreaScope;
 import com.edws.gov.enums.DisasterType;
 import com.edws.gov.enums.Role;
 import com.edws.gov.exception.ApiException;
@@ -221,9 +222,7 @@ public class DisasterAlertService {
     }
 
     private boolean isWithDrawer(DisasterAlert alert) {
-        return alert.getStatus() == AlertStatus.DRAFT
-                || (alert.getStatus() == AlertStatus.REVISION_REQUESTED
-                && alert.getCurrentStep() == AlertWorkflow.DRAWER_TURN);
+        return alert.getStatus() == AlertStatus.DRAFT || AlertWorkflow.isReturnedToDrawer(alert);
     }
 
     private boolean submitsNow(AlertStatus requestedStatus) {
@@ -251,6 +250,7 @@ public class DisasterAlertService {
         }
 
         alert.setIslandWide(islandWide);
+        alert.setImmediateRequested(Boolean.TRUE.equals(request.immediateRequested()));
         alert.setTitle(request.title().trim());
         alert.setType(request.type());
         alert.setSeverity(request.severity());
@@ -300,6 +300,10 @@ public class DisasterAlertService {
         }
         List<String> requestedIds = request.affectedDistrictIds() == null ? List.of() : request.affectedDistrictIds();
         if (requestedIds.isEmpty()) {
+            District fromArea = districtFromAreaName(request);
+            if (fromArea != null) {
+                return List.of(fromArea);
+            }
             throw new ApiException(ErrorCode.INVALID_PARAMETER, "Select at least one affected district");
         }
         List<District> districts = districtRepository.findAllById(new LinkedHashSet<>(requestedIds));
@@ -315,6 +319,14 @@ public class DisasterAlertService {
             }
         }
         return districts;
+    }
+
+    private District districtFromAreaName(AlertRequestDTO request) {
+        if (request.areaScope() != AreaScope.DISTRICT || request.areaName() == null || request.areaName().isBlank()) {
+            return null;
+        }
+        String name = request.areaName().trim().replaceFirst("(?i)\\s+district$", "");
+        return districtRepository.findFirstByNameIgnoreCase(name).orElse(null);
     }
 
     private String nextReferenceCode(DisasterType type) {

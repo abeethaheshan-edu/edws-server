@@ -51,6 +51,19 @@
       "actions": [
         "VIEW"
       ]
+    },
+    {
+      "element": "NAV_APPROVAL_FLOW",
+      "actions": [
+        "VIEW"
+      ]
+    },
+    {
+      "element": "APPROVAL_FLOW",
+      "actions": [
+        "VIEW",
+        "EDIT"
+      ]
     }
   ]
 }

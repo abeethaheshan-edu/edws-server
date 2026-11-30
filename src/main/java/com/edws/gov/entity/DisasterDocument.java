@@ -17,6 +17,8 @@ import java.util.List;
 @Setter
 public class DisasterDocument extends BaseDocument {
 
+    private String alertId;
+    private String referenceCode;
     private String type;
     private String category;
     private String title;
