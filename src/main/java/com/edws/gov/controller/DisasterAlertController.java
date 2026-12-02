@@ -134,7 +134,8 @@ public class DisasterAlertController {
             @PathVariable String alertId,
             @Valid @RequestBody(required = false) AlertDecisionRequest request) {
         return ResponseEntity.ok(ApiResponse.of("Approval recorded",
-                workflowService.approve(alertId, request == null ? null : request.note())));
+                workflowService.approve(alertId, request == null ? null : request.note(),
+                        request != null && request.releasesNow())));
     }
 
     @HasRole({Role.REVIEWER, Role.APPROVER, Role.ADMIN, Role.PROVINCE_ADMIN, Role.DISTRICT_ADMIN})

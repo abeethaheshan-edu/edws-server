@@ -201,6 +201,65 @@ class AlertWorkflowServiceTest {
     }
 
     @Test
+    @DisplayName("the national approver can release at once when the Drawer asked for immediate release")
+    void nationalApproverReleasesNowWhenTheDrawerAsked() {
+        DisasterAlert alert = submittedNationalAlert();
+        alert.setImmediateRequested(true);
+        approveAs(alert, nationalReviewer());
+        stored(alert);
+        signIn(nationalApprover());
+
+        assertTrue(service.workflow(alert.getId()).allowedActions().contains("RELEASE_NOW"));
+        AlertWorkflowDTO result = service.approve(alert.getId(), null, true);
+
+        assertEquals(AlertStatus.APPROVED, result.status());
+        assertTrue(alert.isImmediate());
+        assertTrue(alert.getChain().stream().allMatch(step -> step.getLevel() == AdministrativeScope.NATIONAL));
+        assertEquals(List.of(AlertAction.IMMEDIATE_CHANGED, AlertAction.APPROVED, AlertAction.RELEASED), recordedActions());
+        verify(events, times(1)).publishEvent(new AlertReleasedEvent(alert.getId()));
+    }
+
+    @Test
+    @DisplayName("choosing the normal route keeps the province and district approvals")
+    void nationalApproverKeepsTheNormalRoute() {
+        DisasterAlert alert = submittedNationalAlert();
+        alert.setImmediateRequested(true);
+        approveAs(alert, nationalReviewer());
+        stored(alert);
+        signIn(nationalApprover());
+
+        AlertWorkflowDTO result = service.approve(alert.getId(), null, false);
+
+        assertEquals(AlertStatus.WAITING_FOR_APPROVER, result.status());
+        assertEquals(List.of(3), result.activeStepOrders());
+        verify(events, never()).publishEvent(any());
+    }
+
+    @Test
+    @DisplayName("release now is refused when the Drawer did not ask for it")
+    void releaseNowNeedsTheDrawersRequest() {
+        DisasterAlert alert = submittedNationalAlert();
+        approveAs(alert, nationalReviewer());
+        stored(alert);
+        signIn(nationalApprover());
+
+        assertFalse(service.workflow(alert.getId()).allowedActions().contains("RELEASE_NOW"));
+        assertEquals(ErrorCode.INVALID_ALERT_STATE, assertThrows(ApiException.class,
+                () -> service.approve(alert.getId(), null, true)).getErrorCode());
+    }
+
+    @Test
+    @DisplayName("the reviewer is not offered release now")
+    void reviewerIsNotOfferedReleaseNow() {
+        DisasterAlert alert = submittedNationalAlert();
+        alert.setImmediateRequested(true);
+        stored(alert);
+        signIn(nationalReviewer());
+
+        assertFalse(service.workflow(alert.getId()).allowedActions().contains("RELEASE_NOW"));
+    }
+
+    @Test
     @DisplayName("a revision request records who is now responsible")
     void revisionRecordsResponsiblePerson() {
         DisasterAlert alert = submittedNationalAlert();

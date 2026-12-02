@@ -74,7 +74,8 @@ public class FirebasePushGateway implements PushSender.Gateway {
                 log.info("Device token no longer valid and should be removed from the user record");
                 return;
             }
-            throw new IllegalStateException("Firebase push failed: " + code, ex);
+            String reason = code != null ? code.name() : String.valueOf(ex.getErrorCode());
+            throw new IllegalStateException("Firebase push failed: " + reason + " - " + ex.getMessage(), ex);
         }
     }
 }

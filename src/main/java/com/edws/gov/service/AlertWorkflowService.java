@@ -100,8 +100,15 @@ public class AlertWorkflowService {
     }
 
     public AlertWorkflowDTO approve(String alertId, String comment) {
+        return approve(alertId, comment, false);
+    }
+
+    public AlertWorkflowDTO approve(String alertId, String comment, boolean releaseNow) {
         User actor = session.getCurrentUser();
         DisasterAlert alert = loadVisible(alertId, actor);
+        if (releaseNow) {
+            releaseAfterNationalApproval(alert, actor);
+        }
         ApprovalStep step = AlertWorkflow.approve(alert, actor, trimToNull(comment));
 
         AlertAction action = step.getStage() == StepStage.REVIEW ? AlertAction.REVIEWED : AlertAction.APPROVED;
@@ -154,6 +161,25 @@ public class AlertWorkflowService {
         record(saved, admin, reassignment ? AlertAction.REASSIGNED : AlertAction.ASSIGNED,
                 step.getOrder(), "Assigned by the Admin", StepPerson.of(assignee));
         return describe(saved, admin);
+    }
+
+    private void releaseAfterNationalApproval(DisasterAlert alert, User approver) {
+        if (!mayReleaseNow(alert, approver)) {
+            throw new ApiException(ErrorCode.INVALID_ALERT_STATE,
+                    "Release now is possible only for the national approval of an alert whose Drawer asked for immediate release");
+        }
+        AlertWorkflow.changeImmediate(alert, true, buildChain(alert, true));
+        record(alert, approver, AlertAction.IMMEDIATE_CHANGED, null,
+                "Released after the national approval, as the Drawer asked", null);
+    }
+
+    private boolean mayReleaseNow(DisasterAlert alert, User approver) {
+        ApprovalStep step = AlertWorkflow.stepFor(alert, approver);
+        boolean nationalApprovalStep = step != null
+                && step.getLevel() == AdministrativeScope.NATIONAL
+                && step.getStage() == StepStage.APPROVAL;
+        return nationalApprovalStep && alert.isImmediateRequested() && !alert.isImmediate()
+                && canStillChangeImmediate(alert);
     }
 
     public AlertWorkflowDTO changeImmediate(String alertId, boolean immediate) {
@@ -405,6 +431,9 @@ public class AlertWorkflowService {
         }
         if (viewer.getRole() == Role.ADMIN && canStillChangeImmediate(alert)) {
             actions.add("CHANGE_IMMEDIATE");
+        }
+        if (myTurn && mayReleaseNow(alert, viewer)) {
+            actions.add("RELEASE_NOW");
         }
         boolean lowerAdmin = viewer.getRole() == Role.PROVINCE_ADMIN || viewer.getRole() == Role.DISTRICT_ADMIN;
         if (lowerAdmin && alert.getStatus() == AlertStatus.APPROVED
