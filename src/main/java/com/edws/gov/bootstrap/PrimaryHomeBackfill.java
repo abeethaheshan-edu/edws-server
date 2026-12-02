@@ -105,6 +105,6 @@ public class PrimaryHomeBackfill implements ApplicationRunner {
         record.setDistrict(home.getDistrict());
         record.setLocation(home.getLocation());
         record.setPrimary(true);
-        return record;
+        return record; 
     }
 }
