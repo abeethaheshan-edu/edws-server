@@ -2,6 +2,7 @@ package com.edws.gov.service;
 
 import com.edws.gov.dto.alert.AlertBoundaryPointDTO;
 import com.edws.gov.dto.impact.AreaImpactCount;
+import com.edws.gov.dto.impact.RegisteredHome;
 import com.edws.gov.dto.impact.ImpactReport;
 import com.edws.gov.dto.impact.ThirdPartyDTO;
 import com.edws.gov.entity.Address;
@@ -42,6 +43,8 @@ public class ImpactService {
 
     private static final String UNSPECIFIED_CATEGORY = "UNSPECIFIED";
     private static final String UNKNOWN_AREA = "Unknown";
+    private static final double HOMES_MARGIN_DEGREES = 0.02;
+    private static final int MAX_HOMES_ON_MAP = 2000;
 
     private final HouseholdFinder householdFinder;
     private final GnDivisionRepository gnDivisionRepository;
@@ -59,7 +62,25 @@ public class ImpactService {
     }
 
     public ImpactReport preview(List<AlertBoundaryPointDTO> boundary) {
-        return insidePolygon(cornersOf(boundary), List.of());
+        List<LatLng> corners = cornersOf(boundary);
+        return insidePolygon(corners, List.of()).withHomes(homesAround(corners));
+    }
+
+    private List<RegisteredHome> homesAround(List<LatLng> corners) {
+        Set<String> homesInside = householdFinder.propertiesInside(GeoMath.toGeoJsonPolygon(corners)).stream()
+                .map(Address::getId)
+                .collect(Collectors.toSet());
+        GeoJsonPolygon surroundings = GeoMath.toGeoJsonPolygon(GeoMath.surroundingBox(corners, HOMES_MARGIN_DEGREES));
+        return householdFinder.propertiesInside(surroundings).stream()
+                .filter(property -> property.getLocation() != null)
+                .limit(MAX_HOMES_ON_MAP)
+                .map(property -> new RegisteredHome(property.getLocation().getY(), property.getLocation().getX(),
+                        homesInside.contains(property.getId())))
+                .toList();
+    }
+
+    public ImpactReport previewIslandWide() {
+        return islandWide();
     }
 
     public ImpactReport forAlert(DisasterAlert alert) {
@@ -128,7 +149,7 @@ public class ImpactService {
 
         return new ImpactReport(islandWide, round(areaSquareKm), properties.size(), countByCategory(properties),
                 householderIds.size(), people, byDistrict, byGnDivision,
-                thirdParties(thirdPartiesInside, districtIds, islandWide), Instant.now());
+                thirdParties(thirdPartiesInside, districtIds, islandWide), Instant.now(), List.of());
     }
 
     private Map<String, Long> countByCategory(List<Address> properties) {

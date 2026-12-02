@@ -44,6 +44,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
@@ -494,7 +495,7 @@ public class OfficialService {
                         : district == null ? null : district.getProvinceId());
             }
             case GN_DIVISION -> {
-                gnDivision = requireGnDivision(request);
+                gnDivision = requireGnDivision(request, caller);
                 dsDivision = gnDivision.getDsDivisionId() == null ? null
                         : dsDivisionRepository.findById(gnDivision.getDsDivisionId()).orElse(null);
                 district = districtOf(gnDivision.getDistrictId());
@@ -551,9 +552,17 @@ public class OfficialService {
         }
         if (hasText(request.dsDivision())) {
             String value = request.dsDivision().trim();
-            return dsDivisionRepository.findByCode(value)
-                    .or(() -> dsDivisionRepository.findFirstByNameIgnoreCase(value))
-                    .orElseThrow(() -> unknownArea("divisional secretariat division", value));
+            District district = hasText(request.districtId()) || hasText(request.district())
+                    ? requireDistrict(request, caller) : null;
+            Optional<DsDivision> inDistrict = district == null ? Optional.empty()
+                    : dsDivisionRepository.findFirstByDistrictIdAndNameIgnoreCase(district.getId(), value);
+            return inDistrict
+                    .or(() -> dsDivisionRepository.findByCode(value))
+                    .or(() -> district == null ? dsDivisionRepository.findFirstByNameIgnoreCase(value) : Optional.empty())
+                    .orElseThrow(() -> district == null
+                            ? unknownArea("divisional secretariat division", value)
+                            : new ApiException(ErrorCode.INVALID_PARAMETER,
+                                    "Unknown divisional secretariat division: " + value + " in " + district.getName() + " district"));
         }
         DsDivision own = caller == null || caller.getDsDivision() == null ? null
                 : dsDivisionRepository.findById(caller.getDsDivision().getId()).orElse(null);
@@ -563,13 +572,21 @@ public class OfficialService {
         throw missingArea("divisional secretariat division");
     }
 
-    private GnDivision requireGnDivision(OfficialRequestDTO request) {
+    private GnDivision requireGnDivision(OfficialRequestDTO request, User caller) {
         if (hasText(request.gnDivisionId())) {
             return gnDivisionRepository.findById(request.gnDivisionId().trim())
                     .orElseThrow(() -> unknownArea("GN division", request.gnDivisionId()));
         }
         if (hasText(request.gnDivision())) {
             String value = request.gnDivision().trim();
+            if (hasText(request.dsDivisionId()) || hasText(request.dsDivision())) {
+                DsDivision dsDivision = requireDsDivision(request, caller);
+                return gnDivisionRepository.findFirstByDsDivisionIdAndNameIgnoreCase(dsDivision.getId(), value)
+                        .or(() -> gnDivisionRepository.findByCode(value))
+                        .orElseThrow(() -> new ApiException(ErrorCode.INVALID_PARAMETER,
+                                "Unknown GN division: " + value + " in " + dsDivision.getName()
+                                        + " divisional secretariat"));
+            }
             return gnDivisionRepository.findByCode(value)
                     .or(() -> gnDivisionRepository.findFirstByNameIgnoreCase(value))
                     .orElseThrow(() -> unknownArea("GN division", value));

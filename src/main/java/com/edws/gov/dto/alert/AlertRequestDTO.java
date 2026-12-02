@@ -53,6 +53,8 @@ public record AlertRequestDTO(
 
         Boolean immediateRequested,
 
-        List<String> affectedDistrictIds
+        List<String> affectedDistrictIds,
+
+        List<String> affectedDistricts
 ) {
 }

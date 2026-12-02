@@ -62,7 +62,7 @@ public class NotificationConfig {
     @Bean
     @ConditionalOnMissingBean(PushSender.Gateway.class)
     public PushSender.Gateway loggingPushGateway() {
-        return (deviceToken, title, body) ->
+        return (deviceToken, title, body, data) ->
                 log.warn("PUSH NOT SENT - Firebase disabled. Title: {}", title);
     }
 }

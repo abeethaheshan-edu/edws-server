@@ -44,15 +44,20 @@ public class AreaController {
     }
 
     @GetMapping(SecurityRoutes.Areas.DS_DIVISIONS)
-    public ResponseEntity<ApiResponse<List<AreaDTO>>> dsDivisions(@RequestParam(required = false) String districtId) {
-        return ResponseEntity.ok(ApiResponse.of(areaService.dsDivisions(districtId)));
+    public ResponseEntity<ApiResponse<List<AreaDTO>>> dsDivisions(
+            @RequestParam(required = false) String districtId,
+            @RequestParam(required = false) String district) {
+        return ResponseEntity.ok(ApiResponse.of(areaService.dsDivisions(districtId, district)));
     }
 
     @GetMapping(SecurityRoutes.Areas.GN_DIVISIONS)
     public ResponseEntity<ApiResponse<List<AreaDTO>>> gnDivisions(
             @RequestParam(required = false) String dsDivisionId,
-            @RequestParam(required = false) String districtId) {
-        return ResponseEntity.ok(ApiResponse.of(areaService.gnDivisions(dsDivisionId, districtId)));
+            @RequestParam(required = false) String districtId,
+            @RequestParam(required = false) String dsDivision,
+            @RequestParam(required = false) String district) {
+        return ResponseEntity.ok(ApiResponse.of(
+                areaService.gnDivisions(dsDivisionId, districtId, dsDivision, district)));
     }
 
     @HasRole({Role.SUPER_ADMIN, Role.ADMIN, Role.PROVINCE_ADMIN, Role.DISTRICT_ADMIN})

@@ -22,6 +22,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 @Service
@@ -58,18 +59,27 @@ public class AreaService {
         return districts.stream().map(AreaDTO::of).sorted(AreaService::byName).toList();
     }
 
-    public List<AreaDTO> dsDivisions(String districtId) {
-        if (!hasText(districtId)) {
-            throw new ApiException(ErrorCode.MISSING_PARAMETER, "districtId is required");
-        }
-        return dsDivisionRepository.findByDistrictId(districtId.trim()).stream()
+    public List<AreaDTO> dsDivisions(String districtId, String districtName) {
+        District district = resolveDistrict(districtId, districtName);
+        return dsDivisionRepository.findByDistrictId(district.getId()).stream()
                 .map(AreaDTO::of).sorted(AreaService::byName).toList();
     }
 
-    public List<AreaDTO> gnDivisions(String dsDivisionId, String districtId) {
+    public static String dsDivisionCode(String districtName, String divisionName) {
+        return "DS-" + slug(districtName) + "-" + slug(divisionName);
+    }
+
+    public static String gnDivisionCode(String districtName, String dsDivisionName, String divisionName) {
+        return "GN-" + slug(districtName) + "-" + slug(dsDivisionName) + "-" + slug(divisionName);
+    }
+
+    public List<AreaDTO> gnDivisions(String dsDivisionId, String districtId, String dsDivisionName, String districtName) {
         List<GnDivision> divisions;
         if (hasText(dsDivisionId)) {
             divisions = gnDivisionRepository.findByDsDivisionId(dsDivisionId.trim());
+        } else if (hasText(dsDivisionName)) {
+            DsDivision dsDivision = dsDivisionByName(districtId, districtName, dsDivisionName);
+            divisions = gnDivisionRepository.findByDsDivisionId(dsDivision.getId());
         } else if (hasText(districtId)) {
             divisions = gnDivisionRepository.findByDistrictId(districtId.trim());
         } else {
@@ -121,19 +131,25 @@ public class AreaService {
     }
 
     private SavedDs upsertDsDivision(DsDivisionRequest request, User caller) {
-        District district = resolveDistrict(request);
+        District district = resolveDistrict(request.districtId(), request.district());
         assertInOwnArea(caller, new Area(district.getProvinceId(), district.getId(), null, null),
                 AdministrativeScope.DISTRICT);
 
-        String code = request.code().trim();
-        Optional<DsDivision> existing = dsDivisionRepository.findByCode(code);
+        String name = request.name().trim();
+        String code = hasText(request.code()) ? request.code().trim() : dsDivisionCode(district.getName(), name);
+        Optional<DsDivision> existing = hasText(request.code())
+                ? dsDivisionRepository.findByCode(code)
+                : dsDivisionRepository.findFirstByDistrictIdAndNameIgnoreCase(district.getId(), name)
+                        .or(() -> dsDivisionRepository.findByCode(code));
         DsDivision division = existing.orElseGet(DsDivision::new);
         if (existing.isPresent() && !district.getId().equals(division.getDistrictId())) {
             throw new ApiException(ErrorCode.DUPLICATE_RESOURCE,
                     "DS division code " + code + " is already used in another district");
         }
-        division.setCode(code);
-        division.setName(request.name().trim());
+        if (existing.isEmpty()) {
+            division.setCode(code);
+        }
+        division.setName(name);
         division.setDistrictId(district.getId());
         division.setProvinceId(district.getProvinceId());
         return new SavedDs(dsDivisionRepository.save(division), existing.isEmpty());
@@ -145,16 +161,22 @@ public class AreaService {
                 new Area(dsDivision.getProvinceId(), dsDivision.getDistrictId(), dsDivision.getId(), null),
                 AdministrativeScope.DIVISION);
 
-        String code = request.code().trim();
-        Optional<GnDivision> existing = gnDivisionRepository.findByCode(code);
+        String name = request.name().trim();
+        String code = hasText(request.code()) ? request.code().trim() : generatedGnCode(dsDivision, name);
+        Optional<GnDivision> existing = hasText(request.code())
+                ? gnDivisionRepository.findByCode(code)
+                : gnDivisionRepository.findFirstByDsDivisionIdAndNameIgnoreCase(dsDivision.getId(), name)
+                        .or(() -> gnDivisionRepository.findByCode(code));
         GnDivision division = existing.orElseGet(GnDivision::new);
         if (existing.isPresent() && division.getDsDivisionId() != null
                 && !dsDivision.getId().equals(division.getDsDivisionId())) {
             throw new ApiException(ErrorCode.DUPLICATE_RESOURCE,
                     "GN division code " + code + " is already used in another DS division");
         }
-        division.setCode(code);
-        division.setName(request.name().trim());
+        if (existing.isEmpty()) {
+            division.setCode(code);
+        }
+        division.setName(name);
         division.setDsDivisionId(dsDivision.getId());
         division.setDistrictId(dsDivision.getDistrictId());
         division.setProvinceId(dsDivision.getProvinceId());
@@ -172,18 +194,24 @@ public class AreaService {
         }
     }
 
-    private District resolveDistrict(DsDivisionRequest request) {
-        if (hasText(request.districtId())) {
-            return districtRepository.findById(request.districtId().trim())
+    private District resolveDistrict(String districtId, String districtName) {
+        if (hasText(districtId)) {
+            return districtRepository.findById(districtId.trim())
                     .orElseThrow(() -> new ApiException(ErrorCode.AREA_NOT_FOUND,
-                            "Unknown district: " + request.districtId()));
+                            "Unknown district: " + districtId));
         }
-        if (hasText(request.district())) {
-            return districtRepository.findFirstByNameIgnoreCase(request.district().trim())
+        if (hasText(districtName)) {
+            return districtRepository.findFirstByNameIgnoreCase(districtName.trim())
                     .orElseThrow(() -> new ApiException(ErrorCode.AREA_NOT_FOUND,
-                            "Unknown district: " + request.district()));
+                            "Unknown district: " + districtName));
         }
         throw new ApiException(ErrorCode.MISSING_PARAMETER, "districtId or district is required");
+    }
+
+    private static String slug(String value) {
+        return String.valueOf(value).trim().toUpperCase(Locale.ROOT)
+                .replaceAll("[^A-Z0-9]+", "-")
+                .replaceAll("(^-|-$)", "");
     }
 
     private DsDivision resolveDsDivision(GnDivisionRequest request) {
@@ -197,7 +225,24 @@ public class AreaService {
                     .orElseThrow(() -> new ApiException(ErrorCode.AREA_NOT_FOUND,
                             "Unknown DS division: " + request.dsDivisionCode()));
         }
-        throw new ApiException(ErrorCode.MISSING_PARAMETER, "dsDivisionId or dsDivisionCode is required");
+        if (hasText(request.dsDivision())) {
+            return dsDivisionByName(null, request.district(), request.dsDivision());
+        }
+        throw new ApiException(ErrorCode.MISSING_PARAMETER, "dsDivisionId, dsDivisionCode or dsDivision is required");
+    }
+
+    private DsDivision dsDivisionByName(String districtId, String districtName, String dsDivisionName) {
+        District district = resolveDistrict(districtId, districtName);
+        String name = dsDivisionName.trim();
+        return dsDivisionRepository.findFirstByDistrictIdAndNameIgnoreCase(district.getId(), name)
+                .orElseThrow(() -> new ApiException(ErrorCode.AREA_NOT_FOUND,
+                        "Unknown DS division: " + name + " in " + district.getName() + " district"));
+    }
+
+    private String generatedGnCode(DsDivision dsDivision, String name) {
+        String districtName = districtRepository.findById(dsDivision.getDistrictId())
+                .map(District::getName).orElse(dsDivision.getDistrictId());
+        return gnDivisionCode(districtName, dsDivision.getName(), name);
     }
 
     private static int byName(AreaDTO a, AreaDTO b) {

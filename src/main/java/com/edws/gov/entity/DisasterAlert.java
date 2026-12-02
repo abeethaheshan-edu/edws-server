@@ -89,6 +89,9 @@ public class DisasterAlert {
     @Builder.Default
     private List<String> affectedDistrictIds = new ArrayList<>();
 
+    @Builder.Default
+    private List<String> affectedDistrictNames = new ArrayList<>();
+
     @Indexed
     @Builder.Default
     private List<String> affectedProvinceIds = new ArrayList<>();

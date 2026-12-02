@@ -156,7 +156,11 @@ public class User extends BaseDocument {
                 this.getProvince() != null ? this.getProvince().getId() : null,
                 this.getDistrict() != null ? this.getDistrict().getId() : null,
                 this.getDsDivision() != null ? this.getDsDivision().getId() : null,
-                this.isAvailableForWork()
+                this.isAvailableForWork(),
+                this.getProvince() != null ? this.getProvince().getName() : null,
+                this.getDistrict() != null ? this.getDistrict().getName() : null,
+                this.getDsDivision() != null ? this.getDsDivision().getName() : null,
+                this.getGnDivision() != null ? this.getGnDivision().getName() : null
         );
     }
 

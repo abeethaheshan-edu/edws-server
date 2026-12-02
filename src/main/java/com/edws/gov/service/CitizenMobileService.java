@@ -1,5 +1,7 @@
 package com.edws.gov.service;
 
+import com.edws.gov.enums.AlertStatus;
+import com.edws.gov.dto.user.CitizenResponseDTO;
 import com.edws.gov.dto.alert.AlertDocumentInfo;
 import com.edws.gov.dto.mobile.CitizenAlertDTO;
 import com.edws.gov.dto.mobile.DeviceRegistrationRequest;
@@ -27,6 +29,8 @@ import java.util.Set;
 public class CitizenMobileService {
 
     private static final String MOBILE_ALERTS = SecurityRoutes.Mobile.BASE + "/alerts";
+    private static final List<AlertStatus> RELEASED_STATUSES =
+            List.of(AlertStatus.APPROVED, AlertStatus.PUBLISHED, AlertStatus.CLOSED);
 
     private final AlertDeliveryRepository deliveryRepository;
     private final DisasterAlertRepository alertRepository;
@@ -70,6 +74,9 @@ public class CitizenMobileService {
         deliveryRepository.findByUserIdOrderByQueuedAtDesc(session.getCurrentUserId()).stream()
                 .map(AlertDelivery::getAlertId)
                 .forEach(alertIds::add);
+        alertRepository.findTop50ByIslandWideTrueAndStatusInOrderByReleasedAtDesc(RELEASED_STATUSES).stream()
+                .map(DisasterAlert::getId)
+                .forEach(alertIds::add);
         return alertRepository.findAllById(alertIds).stream()
                 .filter(alert -> alert.getStatus() != null && alert.getStatus().isReleased())
                 .sorted(Comparator.comparing(DisasterAlert::getReleasedAt,
@@ -90,8 +97,8 @@ public class CitizenMobileService {
         return documentService.pdfOf(receivedAlert(alertId));
     }
 
-    public UserResponseDTO myRegistration() {
-        return currentCitizen().toUserResponseDTO();
+    public CitizenResponseDTO myRegistration() {
+        return CitizenResponseDTO.of(currentCitizen());
     }
 
     public void deleteMyRegistration() {

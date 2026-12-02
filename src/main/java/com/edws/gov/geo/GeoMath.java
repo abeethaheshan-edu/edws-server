@@ -25,6 +25,14 @@ public final class GeoMath {
         return open;
     }
 
+    public static List<LatLng> surroundingBox(List<LatLng> corners, double marginDegrees) {
+        double south = corners.stream().mapToDouble(LatLng::lat).min().orElse(0) - marginDegrees;
+        double north = corners.stream().mapToDouble(LatLng::lat).max().orElse(0) + marginDegrees;
+        double west = corners.stream().mapToDouble(LatLng::lng).min().orElse(0) - marginDegrees;
+        double east = corners.stream().mapToDouble(LatLng::lng).max().orElse(0) + marginDegrees;
+        return List.of(new LatLng(south, west), new LatLng(south, east), new LatLng(north, east), new LatLng(north, west));
+    }
+
     public static boolean isValidPolygon(List<LatLng> corners) {
         List<LatLng> open = withoutClosingPoint(corners);
         return open.size() >= MINIMUM_CORNERS

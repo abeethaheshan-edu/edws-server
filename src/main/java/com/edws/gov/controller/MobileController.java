@@ -1,5 +1,6 @@
 package com.edws.gov.controller;
 
+import com.edws.gov.dto.user.CitizenResponseDTO;
 import com.edws.gov.common.ApiResponse;
 import com.edws.gov.dto.mobile.CitizenAlertDTO;
 import com.edws.gov.dto.mobile.DeviceRegistrationRequest;
@@ -73,7 +74,7 @@ public class MobileController {
     }
 
     @GetMapping(SecurityRoutes.Mobile.ME)
-    public ResponseEntity<ApiResponse<UserResponseDTO>> myRegistration() {
+    public ResponseEntity<ApiResponse<CitizenResponseDTO>> myRegistration() {
         return ResponseEntity.ok(ApiResponse.of("Registration retrieved successfully", mobileService.myRegistration()));
     }
 

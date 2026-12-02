@@ -6,6 +6,7 @@ import com.edws.gov.dto.user.OfficialRequestDTO;
 import com.edws.gov.dto.user.OfficialTeamRequestDTO;
 import com.edws.gov.dto.user.TeamSlotAssignRequest;
 import com.edws.gov.dto.user.TeamSlotDTO;
+import com.edws.gov.dto.user.CitizenResponseDTO;
 import com.edws.gov.dto.user.UpdateCitizenRequest;
 import com.edws.gov.dto.user.CitizenRequestDTO;
 import com.edws.gov.dto.user.UserResponseDTO;
@@ -124,7 +125,7 @@ public class UserController {
 
     @GnOfficerOnly
     @GetMapping(SecurityRoutes.Users.CITIZENS)
-    public ResponseEntity<ApiResponse<PageResponseDTO<UserResponseDTO>>> findCitizens(
+    public ResponseEntity<ApiResponse<PageResponseDTO<CitizenResponseDTO>>> findCitizens(
             @RequestParam(defaultValue = "") String search,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int pageSize) {
@@ -135,12 +136,25 @@ public class UserController {
 
     @GnOfficerOnly
     @PostMapping(SecurityRoutes.Users.CITIZENS)
-    public ResponseEntity<ApiResponse<UserResponseDTO>> createCitizen(@Valid @RequestBody CitizenRequestDTO request) {
+    public ResponseEntity<ApiResponse<CitizenResponseDTO>> createCitizen(@Valid @RequestBody CitizenRequestDTO request) {
         UserResponseDTO created = userService.createCitizen(request);
         return ResponseEntity
                 .created(URI.create(SecurityRoutes.Users.BASE + "/citizens/" + created.id()))
-                .body(ApiResponse.of(created));
+                .body(ApiResponse.of(userService.findCitizen(created.id())));
 
+    }
+
+    @GnOfficerOnly
+    @GetMapping(SecurityRoutes.Users.CITIZEN_BY_ID)
+    public ResponseEntity<ApiResponse<CitizenResponseDTO>> findCitizen(@PathVariable String citizenId) {
+        return ResponseEntity.ok(ApiResponse.of("Citizen retrieved successfully", userService.findCitizen(citizenId)));
+    }
+
+    @GnOfficerOnly
+    @PostMapping(SecurityRoutes.Users.CITIZEN_WELCOME)
+    public ResponseEntity<ApiResponse<Void>> resendCitizenWelcome(@PathVariable String citizenId) {
+        userService.resendCitizenWelcome(citizenId);
+        return ResponseEntity.ok(ApiResponse.message("Sign-in details sent again"));
     }
 
     @GnOfficerOnly
@@ -156,7 +170,7 @@ public class UserController {
 
     @GnOfficerOnly
     @PatchMapping(SecurityRoutes.Users.CITIZEN_BY_ID)
-    public ResponseEntity<ApiResponse<UserResponseDTO>> updateCitizen(
+    public ResponseEntity<ApiResponse<CitizenResponseDTO>> updateCitizen(
             @PathVariable String citizenId,
             @Valid @RequestBody UpdateCitizenRequest request) {
         return ResponseEntity.ok(ApiResponse.of("Citizen updated successfully",

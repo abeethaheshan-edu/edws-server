@@ -31,6 +31,7 @@ import com.edws.gov.repo.UserRepository;
 import com.edws.gov.security.AuthHeaders;
 import com.edws.gov.security.JwtService;
 import com.edws.gov.security.SessionContext;
+import com.edws.gov.security.TemporaryPassword;
 import com.edws.gov.security.TokenType;
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
@@ -392,7 +393,7 @@ public class AuthService {
     }
 
     public String generateTemporaryPassword() {
-        return "Temp" + generateSecret(6).replaceAll("[^A-Za-z0-9]", "") + "#1";
+        return TemporaryPassword.generate();
     }
 
     public void resetPassword(String rawToken, ResetPasswordRequest request) {

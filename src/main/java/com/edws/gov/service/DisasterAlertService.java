@@ -12,7 +12,6 @@ import com.edws.gov.entity.District;
 import com.edws.gov.entity.User;
 import com.edws.gov.enums.AdministrativeScope;
 import com.edws.gov.enums.AlertStatus;
-import com.edws.gov.enums.AreaScope;
 import com.edws.gov.enums.DisasterType;
 import com.edws.gov.enums.Role;
 import com.edws.gov.exception.ApiException;
@@ -53,6 +52,7 @@ public class DisasterAlertService {
 
     private final DisasterAlertRepository alertRepository;
     private final DistrictRepository districtRepository;
+    private final AffectedDistrictResolver affectedDistrictResolver;
     private final AlertWorkflowService workflowService;
     private final ImpactService impactService;
     private final MongoTemplate mongoTemplate;
@@ -60,12 +60,14 @@ public class DisasterAlertService {
 
     public DisasterAlertService(DisasterAlertRepository alertRepository,
                                 DistrictRepository districtRepository,
+                                AffectedDistrictResolver affectedDistrictResolver,
                                 AlertWorkflowService workflowService,
                                 ImpactService impactService,
                                 MongoTemplate mongoTemplate,
                                 SessionContext session) {
         this.alertRepository = alertRepository;
         this.districtRepository = districtRepository;
+        this.affectedDistrictResolver = affectedDistrictResolver;
         this.workflowService = workflowService;
         this.impactService = impactService;
         this.mongoTemplate = mongoTemplate;
@@ -114,6 +116,9 @@ public class DisasterAlertService {
     }
 
     public ImpactReport previewImpact(ImpactPreviewRequest request) {
+        if (request.coversWholeIsland()) {
+            return impactService.previewIslandWide();
+        }
         return impactService.preview(request.boundary());
     }
 
@@ -241,6 +246,10 @@ public class DisasterAlertService {
 
     private void apply(DisasterAlert alert, AlertRequestDTO request, User drawer) {
         boolean islandWide = Boolean.TRUE.equals(request.islandWide());
+        if (islandWide && alert.getCreationLevel() != AdministrativeScope.NATIONAL) {
+            throw new ApiException(ErrorCode.OUT_OF_ADMINISTRATIVE_SCOPE,
+                    "Only a national Drawer can send an island-wide alert");
+        }
         List<LatLng> corners = ImpactService.cornersOf(request.boundary());
         if (!islandWide) {
             ImpactService.assertValidPolygon(corners);
@@ -268,6 +277,7 @@ public class DisasterAlertService {
         Set<String> provinceIds = new LinkedHashSet<>();
         districts.forEach(district -> provinceIds.add(district.getProvinceId()));
         alert.setAffectedDistrictIds(districts.stream().map(District::getId).toList());
+        alert.setAffectedDistrictNames(districts.stream().map(District::getName).toList());
         alert.setAffectedProvinceIds(new ArrayList<>(provinceIds));
 
         List<DisasterAlert.AlertBoundaryPoint> boundary = new ArrayList<>();
@@ -298,18 +308,7 @@ public class DisasterAlertService {
                     .map(List::of)
                     .orElseThrow(() -> new ApiException(ErrorCode.AREA_NOT_FOUND, "Your district no longer exists"));
         }
-        List<String> requestedIds = request.affectedDistrictIds() == null ? List.of() : request.affectedDistrictIds();
-        if (requestedIds.isEmpty()) {
-            District fromArea = districtFromAreaName(request);
-            if (fromArea != null) {
-                return List.of(fromArea);
-            }
-            throw new ApiException(ErrorCode.INVALID_PARAMETER, "Select at least one affected district");
-        }
-        List<District> districts = districtRepository.findAllById(new LinkedHashSet<>(requestedIds));
-        if (districts.size() != new LinkedHashSet<>(requestedIds).size()) {
-            throw new ApiException(ErrorCode.AREA_NOT_FOUND, "One of the affected districts does not exist");
-        }
+        List<District> districts = affectedDistrictResolver.resolve(request);
         if (alert.getCreationLevel() == AdministrativeScope.PROVINCE) {
             boolean allInProvince = districts.stream()
                     .allMatch(district -> alert.getOriginProvinceId().equals(district.getProvinceId()));
@@ -319,14 +318,6 @@ public class DisasterAlertService {
             }
         }
         return districts;
-    }
-
-    private District districtFromAreaName(AlertRequestDTO request) {
-        if (request.areaScope() != AreaScope.DISTRICT || request.areaName() == null || request.areaName().isBlank()) {
-            return null;
-        }
-        String name = request.areaName().trim().replaceFirst("(?i)\\s+district$", "");
-        return districtRepository.findFirstByNameIgnoreCase(name).orElse(null);
     }
 
     private String nextReferenceCode(DisasterType type) {

@@ -7,6 +7,7 @@ import com.edws.gov.enums.AlertSeverity;
 import com.edws.gov.enums.AlertStatus;
 import com.edws.gov.enums.AreaScope;
 import com.edws.gov.enums.DisasterType;
+import com.edws.gov.workflow.AlertWorkflow;
 
 import java.time.Instant;
 import java.util.List;
@@ -37,11 +38,13 @@ public record AlertResponseDTO(
         boolean immediate,
         boolean immediateRequested,
         List<String> affectedDistrictIds,
+        List<String> affectedDistrictNames,
         List<String> affectedProvinceIds,
         Instant submittedAt,
         Instant releasedAt,
         Double areaSquareKm,
-        ImpactSummary impact
+        ImpactSummary impact,
+        boolean editable
 ) {
 
     public static AlertResponseDTO from(DisasterAlert alert) {
@@ -83,11 +86,13 @@ public record AlertResponseDTO(
                 alert.isImmediate(),
                 alert.isImmediateRequested(),
                 alert.getAffectedDistrictIds() == null ? List.of() : alert.getAffectedDistrictIds(),
+                alert.getAffectedDistrictNames() == null ? List.of() : alert.getAffectedDistrictNames(),
                 alert.getAffectedProvinceIds() == null ? List.of() : alert.getAffectedProvinceIds(),
                 alert.getSubmittedAt(),
                 alert.getReleasedAt(),
                 alert.getAreaSquareKm(),
-                alert.getImpact()
+                alert.getImpact(),
+                alert.getStatus() == AlertStatus.DRAFT || AlertWorkflow.isReturnedToDrawer(alert)
         );
     }
 }

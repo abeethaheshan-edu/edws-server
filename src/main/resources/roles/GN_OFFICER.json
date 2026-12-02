@@ -12,7 +12,8 @@
       "actions": [
         "VIEW",
         "CREATE",
-        "EDIT"
+        "EDIT",
+        "DELETE"
       ]
     },
     {

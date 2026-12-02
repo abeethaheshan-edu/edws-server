@@ -53,6 +53,7 @@ public final class SecurityRoutes {
         public static final String CITIZENS = "/citizens";
         public static final String ADDRESS = "/citizens/{householderId}/family-members";
         public static final String CITIZEN_BY_ID = "/citizens/{citizenId}";
+        public static final String CITIZEN_WELCOME = "/citizens/{citizenId}/welcome";
         public static final String CITIZENS_BY_GN_DIVISION = "/citizens/gn-division/{gnDivisionId}";
 
         public static final String OFFICIALS = "/officials";

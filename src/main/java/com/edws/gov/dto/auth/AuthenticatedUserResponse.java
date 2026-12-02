@@ -22,6 +22,10 @@ public record AuthenticatedUserResponse(
         String provinceId,
         String districtId,
         String dsDivisionId,
-        boolean available
+        boolean available,
+        String provinceName,
+        String districtName,
+        String dsDivisionName,
+        String gnDivisionName
 ) {
 }

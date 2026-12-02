@@ -10,6 +10,7 @@ import com.edws.gov.exception.ErrorCode;
 import com.edws.gov.repo.*;
 import com.edws.gov.security.AccessControl;
 import com.edws.gov.security.SessionContext;
+import com.edws.gov.security.TemporaryPassword;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -17,6 +18,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.mongodb.core.geo.GeoJsonPoint;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import com.edws.gov.dto.auth.CitizenWelcomeContent;
+import com.edws.gov.dto.user.CitizenResponseDTO;
 import com.edws.gov.dto.user.UpdateCitizenRequest;
 import com.edws.gov.notification.NotificationChannel;
 import com.edws.gov.notification.NotificationRecipient;
@@ -26,7 +28,6 @@ import org.bson.types.ObjectId;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.security.SecureRandom;
 import java.util.*;
 import java.util.function.Function;
 import java.util.regex.Pattern;
@@ -45,7 +46,6 @@ import java.util.List;
 public class UserService {
 
     private static final Logger log = LoggerFactory.getLogger(UserService.class);
-    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final UserRepository userRepository;
     private final GnDivisionRepository gnDivisionRepository;
@@ -235,26 +235,87 @@ public class UserService {
         return own;
     }
 
-    public UserResponseDTO updateCitizen(String citizenId, UpdateCitizenRequest request) {
+    public CitizenResponseDTO findCitizen(String citizenId) {
+        GnDivision division = resolveOfficerDivision(session.getCurrentUser());
+        return CitizenResponseDTO.of(loadCitizenInDivision(citizenId, division));
+    }
+
+    public CitizenResponseDTO updateCitizen(String citizenId, UpdateCitizenRequest request) {
         GnDivision division = resolveOfficerDivision(session.getCurrentUser());
         User citizen = loadCitizenInDivision(citizenId, division);
 
+        boolean emailChanged = false;
+        if (request.email() != null && !request.email().isBlank()) {
+            String email = normalise(request.email());
+            if (!email.equals(citizen.getEmail())) {
+                if (userRepository.existsByEmail(email)) {
+                    throw new ApiException(ErrorCode.EMAIL_ALREADY_EXISTS);
+                }
+                citizen.setEmail(email);
+                emailChanged = true;
+            }
+        }
+
         UserProfile profile = citizen.getProfile() == null ? new UserProfile() : citizen.getProfile();
+        if (request.nic() != null && !request.nic().isBlank() && !request.nic().equals(profile.getNic())) {
+            if (userRepository.existsByProfile_Nic(request.nic())) {
+                throw new ApiException(ErrorCode.NIC_ALREADY_EXISTS);
+            }
+            profile.setNic(request.nic());
+        }
         if (request.fullName() != null && !request.fullName().isBlank()) {
             profile.setFullName(request.fullName().trim());
         }
         if (request.phone() != null && !request.phone().isBlank()) {
             profile.setPhone(request.phone());
         }
+        if (request.secondaryPhone() != null) {
+            profile.setSecondaryPhone(request.secondaryPhone().isBlank() ? null : request.secondaryPhone());
+        }
         if (request.address() != null) {
             profile.setAddress(new Address(request.address()));
             replacePrimaryHome(request.address(), citizen.getId(), division);
         }
         citizen.setProfile(profile);
+
+        if (request.properties() != null) {
+            addressRepo.findByHouseHolderId(citizen.getId()).stream()
+                    .filter(address -> !address.isPrimary())
+                    .forEach(addressRepo::delete);
+            citizen.setProperties(new ArrayList<>(saveOtherProperties(request.properties(), citizen.getId(), division)));
+        }
+        if (request.members() != null) {
+            citizen.setMembers(new ArrayList<>(toMembers(request.members())));
+        }
         if (request.status() != null) {
             citizen.setStatus(request.status());
         }
-        return userRepository.save(citizen).toUserResponseDTO();
+
+        User saved = userRepository.save(citizen);
+        if (emailChanged && saved.isTempPassword()) {
+            issueWelcome(saved);
+        }
+        log.info("Citizen {} updated", saved.getId());
+        return CitizenResponseDTO.of(saved);
+    }
+
+    public void resendCitizenWelcome(String citizenId) {
+        GnDivision division = resolveOfficerDivision(session.getCurrentUser());
+        User citizen = loadCitizenInDivision(citizenId, division);
+        if (!citizen.isTempPassword()) {
+            throw new ApiException(ErrorCode.INVALID_PARAMETER,
+                    "This citizen has already signed in. They can use Forgot password to get a new one.");
+        }
+        issueWelcome(citizen);
+        log.info("Welcome details sent again to citizen {}", citizen.getId());
+    }
+
+    private void issueWelcome(User citizen) {
+        String temporaryPassword = generateTemporaryPassword();
+        citizen.setPassword(passwordEncoder.encode(temporaryPassword));
+        citizen.setTempPassword(true);
+        User saved = userRepository.save(citizen);
+        sendWelcome(saved, temporaryPassword);
     }
 
     public void removeCitizen(String citizenId) {
@@ -342,7 +403,7 @@ public class UserService {
     }
 
 
-    public PageResponseDTO<UserResponseDTO> findCitizens(String search, int page, int pageSize) {
+    public PageResponseDTO<CitizenResponseDTO> findCitizens(String search, int page, int pageSize) {
         User officer = session.getCurrentUser();
         GnDivision division = resolveOfficerDivision(officer);
 
@@ -354,7 +415,7 @@ public class UserService {
                 ? userRepository.findByGnDivisionAndRole(division, Role.USER, pageable)
                 : userRepository.searchCitizens(storedIdOf(division), Pattern.quote(term), pageable);
 
-        return PageResponseDTO.of(citizens, User::toUserResponseDTO);
+        return PageResponseDTO.of(citizens, CitizenResponseDTO::of);
     }
 
     private Object storedIdOf(GnDivision division) {
@@ -381,9 +442,7 @@ public class UserService {
     }
 
     private String generateTemporaryPassword() {
-        byte[] bytes = new byte[24];
-        RANDOM.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        return TemporaryPassword.generate();
     }
 
     private GnDivision resolveOfficerDivision(User officer) {

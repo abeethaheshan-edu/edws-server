@@ -27,12 +27,12 @@ public record AddressDto(
         @Size(max = 50)
         String gnDivision,
 
-        @DecimalMin(value = "-90.0", message = "Latitude must be between -90 and 90")
-        @DecimalMax(value = "90.0", message = "Latitude must be between -90 and 90")
+        @DecimalMin(value = "5.7", message = LATITUDE_OUTSIDE_SRI_LANKA)
+        @DecimalMax(value = "10.1", message = LATITUDE_OUTSIDE_SRI_LANKA)
         Double latitude,
 
-        @DecimalMin(value = "-180.0", message = "Longitude must be between -180 and 180")
-        @DecimalMax(value = "180.0", message = "Longitude must be between -180 and 180")
+        @DecimalMin(value = "79.4", message = LONGITUDE_OUTSIDE_SRI_LANKA)
+        @DecimalMax(value = "82.1", message = LONGITUDE_OUTSIDE_SRI_LANKA)
         Double longitude,
 
         @Size(max = 30, message = "Category must be at most 30 characters")
@@ -49,6 +49,11 @@ public record AddressDto(
 
         Boolean primary
 ) {
+    private static final String LATITUDE_OUTSIDE_SRI_LANKA =
+            "Latitude must be inside Sri Lanka (5.7 to 10.1). Check that latitude and longitude are not swapped";
+    private static final String LONGITUDE_OUTSIDE_SRI_LANKA =
+            "Longitude must be inside Sri Lanka (79.4 to 82.1). Check that latitude and longitude are not swapped";
+
     public AddressDto(
             String houseName,
             String houseNo,

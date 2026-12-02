@@ -3,6 +3,8 @@ package com.edws.gov.notification;
 import lombok.Builder;
 import lombok.Data;
 
+import java.util.Map;
+
 /**
  * One message, on one channel, to one recipient.
  *
@@ -46,4 +48,6 @@ public class NotificationRequest {
 
     /** Email subject, and the title of a push notification. Ignored by SMS. */
     private String subject;
+
+    private Map<String, String> data;
 }

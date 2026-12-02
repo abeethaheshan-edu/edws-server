@@ -5,6 +5,7 @@ import com.edws.gov.notification.sender.PushSender;
 import com.google.auth.oauth2.GoogleCredentials;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseOptions;
+import com.google.firebase.messaging.AndroidConfig;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.messaging.FirebaseMessagingException;
 import com.google.firebase.messaging.Message;
@@ -15,6 +16,7 @@ import org.springframework.core.io.ResourceLoader;
 import org.springframework.stereotype.Component;
 
 import java.io.InputStream;
+import java.util.Map;
 
 
 @Slf4j
@@ -52,13 +54,15 @@ public class FirebasePushGateway implements PushSender.Gateway {
     }
 
     @Override
-    public void send(String deviceToken, String title, String body) {
+    public void send(String deviceToken, String title, String body, Map<String, String> data) {
         Message message = Message.builder()
                 .setToken(deviceToken)
                 .setNotification(com.google.firebase.messaging.Notification.builder()
                         .setTitle(title == null ? "" : title)
                         .setBody(body)
                         .build())
+                .putAllData(data)
+                .setAndroidConfig(AndroidConfig.builder().setPriority(AndroidConfig.Priority.HIGH).build())
                 .build();
 
         try {

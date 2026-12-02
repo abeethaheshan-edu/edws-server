@@ -12,5 +12,7 @@ public interface DsDivisionRepository extends MongoRepository<DsDivision, String
 
     Optional<DsDivision> findFirstByNameIgnoreCase(String name);
 
+    Optional<DsDivision> findFirstByDistrictIdAndNameIgnoreCase(String districtId, String name);
+
     List<DsDivision> findByDistrictId(String districtId);
 }

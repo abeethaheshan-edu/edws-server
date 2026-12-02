@@ -26,6 +26,12 @@
         "CREATE",
         "EDIT"
       ]
+    },
+    {
+      "element": "EMERGENCY_BROADCAST",
+      "actions": [
+        "VIEW"
+      ]
     }
   ]
 }

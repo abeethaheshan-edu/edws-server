@@ -16,6 +16,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 @Component
 public class DeliveryWorker {
@@ -83,7 +85,18 @@ public class DeliveryWorker {
                 .subject("DMC alert: " + alert.getTitle())
                 .recipient(recipient)
                 .content(AlertMessage.of(alert))
+                .data(channel == NotificationChannel.PUSH ? pushDataOf(alert) : null)
                 .build();
+    }
+
+    private Map<String, String> pushDataOf(DisasterAlert alert) {
+        Map<String, String> data = new LinkedHashMap<>();
+        data.put("alertId", alert.getId());
+        data.put("type", alert.getType() == null ? "" : alert.getType().name());
+        data.put("severity", alert.getSeverity() == null ? "" : alert.getSeverity().name());
+        data.put("islandWide", String.valueOf(alert.isIslandWide()));
+        data.put("route", "/alerts/" + alert.getId());
+        return data;
     }
 
     private String templateFor(RecipientType recipientType) {

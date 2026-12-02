@@ -16,6 +16,8 @@ public interface GnDivisionRepository extends MongoRepository<GnDivision, String
 
     List<GnDivision> findByDsDivisionId(String dsDivisionId);
 
+    Optional<GnDivision> findFirstByDsDivisionIdAndNameIgnoreCase(String dsDivisionId, String name);
+
     @Query("{ boundary: { $geoIntersects: { $geometry: { type: 'Point', coordinates: [ ?0, ?1 ] } } } }")
     Optional<GnDivision> findContaining(double lng, double lat);
 }

@@ -5,8 +5,7 @@ import jakarta.validation.constraints.Size;
 
 public record GnDivisionRequest(
 
-        @NotBlank(message = "Code is required")
-        @Size(max = 40, message = "Code must be at most 40 characters")
+        @Size(max = 90, message = "Code must be at most 90 characters")
         String code,
 
         @NotBlank(message = "Name is required")
@@ -15,6 +14,10 @@ public record GnDivisionRequest(
 
         String dsDivisionId,
 
-        String dsDivisionCode
+        String dsDivisionCode,
+
+        String dsDivision,
+
+        String district
 ) {
 }

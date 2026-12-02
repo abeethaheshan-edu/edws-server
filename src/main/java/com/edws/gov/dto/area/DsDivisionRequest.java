@@ -5,8 +5,7 @@ import jakarta.validation.constraints.Size;
 
 public record DsDivisionRequest(
 
-        @NotBlank(message = "Code is required")
-        @Size(max = 40, message = "Code must be at most 40 characters")
+        @Size(max = 60, message = "Code must be at most 60 characters")
         String code,
 
         @NotBlank(message = "Name is required")
